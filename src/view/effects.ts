@@ -39,8 +39,10 @@ export class Specks {
           p.xy += vec2(q.x * c - q.y * s, q.x * s + q.y * c); gl_Position = projectionMatrix * p;
           vUv = (vec2(mod(look.y, 4.), 1. - floor(look.y / 4.)) + position.xy * .98 + .5) / vec2(4., 2.); vTint = tint; vAdd = look.w; }`,
       fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec4 vTint; varying float vAdd;
-        void main() { float a = texture2D(map, vUv).a * vTint.a; if (a < .004) discard; gl_FragColor = vec4(vTint.rgb * (1. + vAdd * 1.6), 1.);
+        void main() { float a = texture2D(map, vUv).a * vTint.a; if (a < .004) discard; gl_FragColor = vec4(vTint.rgb, 1.);
           #include <tonemapping_fragment>
+          // Light keeps its colour. Only solid specks are dimmed like the rest of the picture.
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vTint.rgb, step(.01, vAdd));
           #include <colorspace_fragment>
           gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1. - vAdd)); }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;

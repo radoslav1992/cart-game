@@ -13,7 +13,7 @@ interface Motor { a: OscillatorNode; b: OscillatorNode; f: BiquadFilterNode; g: 
 
 /** Every sound is made on the spot. There are no sound files. */
 export class Sound {
-  private ctx: AudioContext | null = null; private master!: GainNode; private sfx!: GainNode; private music!: GainNode; private noiseBuf!: AudioBuffer;
+  private ctx: AudioContext | null = null; private master!: GainNode; private sfx!: GainNode; private shots!: GainNode; private music!: GainNode; private noiseBuf!: AudioBuffer;
   private last = new Map<Sfx, number>(); private motors: Motor[] = []; private hiss!: { f: BiquadFilterNode; g: GainNode }; private wind!: { f: BiquadFilterNode; g: GainNode };
   private song: TrackId | null = null; private step = 0; private nextStep = 0; private hurry = 0; private mellow = false; private quiet = false;
   volume = { sounds: 0.8, music: 0.6 };
@@ -25,6 +25,8 @@ export class Sound {
     const ctx = (this.ctx = new AudioContext()), comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.connect(ctx.destination);
     const bus = (to: AudioNode, v: number): GainNode => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
     this.master = bus(comp, 0.7); this.sfx = bus(this.master, this.volume.sounds); this.music = bus(this.master, this.volume.music * 0.5);
+    // Single sounds sit well above the motors, which never stop.
+    this.shots = bus(this.sfx, 1.9);
     this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = this.noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     for (let k = 0; k < 2; k++) {
       const a = ctx.createOscillator(), b = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = bus(this.sfx, 0), pan = ctx.createStereoPanner();
@@ -52,14 +54,14 @@ export class Sound {
   play(id: Sfx, vol = 1, pan = 0): void {
     if (!this.ctx || this.ctx.state !== 'running' || vol < 0.03) return;
     const now = this.ctx.currentTime; if (now - (this.last.get(id) ?? -9) < 0.05) return; this.last.set(id, now);
-    let out: AudioNode = this.sfx; if (vol < 0.99 || pan) { const g = this.ctx.createGain(), p = this.ctx.createStereoPanner(); g.gain.value = vol; p.pan.value = clamp(pan, -1, 1); g.connect(p).connect(this.sfx); out = g; }
+    let out: AudioNode = this.shots; if (vol < 0.99 || pan) { const g = this.ctx.createGain(), p = this.ctx.createStereoPanner(); g.gain.value = vol; p.pan.value = clamp(pan, -1, 1); g.connect(p).connect(this.shots); out = g; }
     const v = 0.95 + Math.random() * 0.1, tone = (t: Tone): void => this.tone(t, out), noise = (n: Noise): void => this.noise(n, out), arp = (n: number[], gap: number, dur: number, type: OscillatorType = 'triangle', gain = 0.2, from = 0): void => n.forEach((f0, i) => tone({ type, f0, dur, gain, at: from + i * gap }));
     switch (id) {
-      case 'hop': tone({ f0: 210 * v, f1: 420, dur: 0.09, gain: 0.2 }); break;
+      case 'hop': tone({ f0: 230 * v, f1: 480, dur: 0.11, gain: 0.3 }); break;
       case 'level1': arp([784, 988], 0.045, 0.12, 'triangle', 0.14); break;
       case 'level2': arp([988, 1318], 0.045, 0.14, 'triangle', 0.16); break;
       case 'level3': arp([1318, 1568, 2093], 0.045, 0.18, 'triangle', 0.17); break;
-      case 'boost': noise({ f0: 500, f1: 3600, q: 0.8, dur: 0.5, gain: 0.34 }); tone({ type: 'sawtooth', f0: 120, f1: 520, dur: 0.34, gain: 0.12 }); break;
+      case 'boost': noise({ f0: 500, f1: 3600, q: 0.6, dur: 0.6, gain: 0.8 }); tone({ type: 'sawtooth', f0: 130, f1: 620, dur: 0.38, gain: 0.2 }); break;
       case 'wall': tone({ f0: 160 * v, f1: 60, dur: 0.14, gain: 0.4 }); noise({ type: 'lowpass', f0: 1800, f1: 300, dur: 0.12, gain: 0.26 }); break;
       case 'bump': tone({ type: 'triangle', f0: 330 * v, f1: 150, dur: 0.1, gain: 0.3 }); noise({ f0: 1500, q: 2, dur: 0.06, gain: 0.2 }); break;
       case 'land': tone({ f0: 130 * v, f1: 48, dur: 0.16, gain: 0.42 }); noise({ type: 'lowpass', f0: 900, f1: 200, dur: 0.12, gain: 0.22 }); arp([1900 * v, 2500 * v], 0.03, 0.05, 'triangle', 0.05); break;
@@ -83,7 +85,7 @@ export class Sound {
       case 'stall': tone({ type: 'sawtooth', f0: 130, f1: 40, dur: 0.5, gain: 0.2 }); for (let i = 0; i < 3; i++) noise({ type: 'lowpass', f0: 700, dur: 0.06, gain: 0.3, at: i * 0.13 }); break;
       case 'shatter': for (let i = 0; i < 4; i++) tone({ type: 'triangle', f0: 1900 + Math.random() * 2400, dur: 0.1, gain: 0.08, at: i * 0.02 }); break;
       case 'stomp': tone({ f0: 100, f1: 32, dur: 0.26, gain: 0.55 }); noise({ type: 'lowpass', f0: 1200, f1: 160, dur: 0.18, gain: 0.3 }); break;
-      case 'draft': noise({ f0: 700, f1: 2600, q: 1.4, dur: 0.4, gain: 0.26 }); break;
+      case 'draft': noise({ f0: 700, f1: 2600, q: 1, dur: 0.45, gain: 0.7 }); break;
       case 'roll': tone({ f0: 220, f1: 330, dur: 0.24, gain: 0.24 }); noise({ type: 'lowpass', f0: 700, dur: 0.3, gain: 0.22 }); break;
       case 'buzz': tone({ type: 'sawtooth', f0: 210, f1: 330, dur: 0.5, gain: 0.12 }); tone({ type: 'sawtooth', f0: 216, f1: 322, dur: 0.5, gain: 0.12 }); break;
       case 'jam': noise({ type: 'lowpass', f0: 900, f1: 220, dur: 0.2, gain: 0.4 }); tone({ f0: 260, f1: 90, dur: 0.18, gain: 0.26 }); break;
@@ -129,9 +131,9 @@ export class Sound {
       m.pitch = lerp(m.pitch || f, f, ease(9, dt)); m.a.frequency.setTargetAtTime(m.pitch, t, 0.03); m.b.frequency.setTargetAtTime(m.pitch * 2.005, t, 0.03); m.f.frequency.setTargetAtTime(320 + revs * 900 + (c.input.gas ? 260 : 0), t, 0.05); m.pan.pan.setTargetAtTime(pan, t, 0.05);
     };
     if (!race || !ear) { this.motors.forEach((m) => set(m, null, 0, 0)); this.hiss.g.gain.setTargetAtTime(0, t, 0.05); this.wind.g.gain.setTargetAtTime(0, t, 0.05); return; }
-    set(this.motors[0], ear, 0.075, 0);
+    set(this.motors[0], ear, 0.032, 0);
     let near: Car | null = null, best = 26; for (const c of race.cars) { const d = Math.hypot(c.x - ear.x, c.z - ear.z); if (c !== ear && d < best) { best = d; near = c; } }
-    set(this.motors[1], near, 0.05 * (1 - best / 26), near ? clamp((Math.sin(ear.yaw) * (near.z - ear.z) - Math.cos(ear.yaw) * (near.x - ear.x)) / 12, -0.8, 0.8) : 0);
+    set(this.motors[1], near, 0.024 * (1 - best / 26), near ? clamp((Math.sin(ear.yaw) * (near.z - ear.z) - Math.cos(ear.yaw) * (near.x - ear.x)) / 12, -0.8, 0.8) : 0);
     const slide = ear.grounded && (ear.drift || ear.spin > 0) ? 1 : ear.grounded && ear.ground.surface === 'side' && ear.speed > 5 ? 0.6 : 0;
     this.hiss.f.frequency.setTargetAtTime(ear.drift ? 1500 + ear.level * 420 : 700, t, 0.06); this.hiss.g.gain.setTargetAtTime(slide * 0.075, t, 0.04);
     this.wind.f.frequency.setTargetAtTime(300 + Math.abs(ear.speed) * 26, t, 0.1); this.wind.g.gain.setTargetAtTime(clamp(Math.abs(ear.speed) / 45) ** 2 * 0.2 + (ear.boost > 0 ? 0.06 : 0), t, 0.1);

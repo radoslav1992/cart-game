@@ -6,7 +6,7 @@ import { carModel } from '../src/view/cars';
 import { bubbleToy, corkUp, jamJar, marble, pepper, sugar, wasp } from '../src/view/things';
 import { toyMesh, type Toy } from '../src/view/Toy';
 
-const S = 256, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(2); r.setSize(S, S); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; document.body.append(r.domElement);
+const S = Number(new URLSearchParams(location.search).get('size')) || 256, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(2); r.setSize(S, S); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; document.body.append(r.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 60), sun = new THREE.DirectionalLight(0xfff0d8, 3.2); sun.position.set(-3, 6, 5);
 scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.75; scene.add(sun, new THREE.HemisphereLight(0xffffff, 0xc89060, 0.7));
 const out: Record<string, string> = {}, small = document.createElement('canvas'); small.width = small.height = S;

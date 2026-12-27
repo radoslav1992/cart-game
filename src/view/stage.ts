@@ -12,7 +12,8 @@ import type { World } from './world';
 /** Where everything was one step ago, so that pictures between two steps are smooth. */
 interface Pose { x: number; y: number; z: number; yaw: number }
 interface Rig { model: CarModel; was: Pose; flames: THREE.Mesh; bubble: THREE.Mesh; cork: THREE.Mesh; roll: number; pitch: number; squash: number; dip: number; slide: number; look: number; spin: number; flip: number }
-export const LEVELS = [0xfff2c0, 0x5fc8ff, 0xffa02e, 0xff5fb8];
+/** Colours of the three drift boosts. */
+export const LEVELS = [0xffe9a8, 0x18a4ff, 0xff8410, 0xff2c9c];
 const at = (c: Car, side: number, up: number, ahead: number): [number, number, number] => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return [c.x + k * side + s * ahead, c.y + up, c.z - s * side + k * ahead]; };
 
 /** The cars and whatever flies between them. */
@@ -122,7 +123,10 @@ export class Stage {
       const key = c.id * 2 + k, [sx, , sz] = m.rear[k], w = at(c, sx, 0.06, sz);
       if (moving && (c.drift || c.spin > 0) && c.ground.surface === 'road') this.skids.draw(key, w[0], w[1] - 0.02, w[2], p.yaw - r.slide, this.time); else this.skids.lift(key);
       if (c.drift && moving) {
-        if (c.level) for (let q = 0; q < 2; q++) { const back = -speed * 0.22; specks.add({ x: w[0], y: w[1] + 0.1, z: w[2], vx: Math.sin(p.yaw) * back + (Math.random() - 0.5) * 7, vy: 2.5 + Math.random() * 5, vz: Math.cos(p.yaw) * back + (Math.random() - 0.5) * 7, size: 0.2 + c.level * 0.035, life: 0.2 + Math.random() * 0.22, color: LEVELS[c.level], kind: SPARK, fall: 26, bright: 0.85 }); }
+        if (c.level) {
+          for (let q = 0; q < 3; q++) { const back = -speed * 0.22; specks.add({ x: w[0], y: w[1] + 0.12, z: w[2], vx: Math.sin(p.yaw) * back + (Math.random() - 0.5) * 8, vy: 2.5 + Math.random() * 6, vz: Math.cos(p.yaw) * back + (Math.random() - 0.5) * 8, size: 0.34 + c.level * 0.07, life: 0.2 + Math.random() * 0.26, color: LEVELS[c.level], kind: SPARK, fall: 26, bright: 0.25 }); }
+          specks.add({ x: w[0], y: w[1] + 0.25, z: w[2], size: 1.3 + c.level * 0.35 + Math.random() * 0.5, life: 0.09, color: LEVELS[c.level], kind: GLOW, bright: 0.45 });
+        }
         if (Math.random() < 0.6) specks.add({ x: w[0], y: w[1] + 0.2, z: w[2], vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random(), vz: (Math.random() - 0.5) * 2, size: 0.6, grow: 2.2, life: 0.5, color: c.level ? LEVELS[c.level] : 0xffffff, alpha: 0.3, kind: PUFF, drag: 1 });
       }
       if (moving && c.ground.surface === 'side' && Math.random() < 0.5) this.dirt(w, speed, p.yaw);

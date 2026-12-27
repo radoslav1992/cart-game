@@ -118,6 +118,9 @@ function turned(outline: [number, number][], seg: number): THREE.BufferGeometry 
   return g;
 }
 
+/** How many facets a round shape gets. Small screens can't show the finer ones. */
+const round = (n: number): number => (PHONE ? Math.max(6, Math.round(n * 0.62)) : n);
+
 /** Accumulates chunky primitives and merges them into one draw call. */
 export class Toy {
   private parts: THREE.BufferGeometry[] = [];
@@ -176,18 +179,19 @@ export class Toy {
     return new THREE.BufferAttribute(out, 2);
   }
   /** Small parts get a single bevel step, since their corners are only ever a pixel or two wide. */
-  box(w: number, h: number, d: number, color: number, at?: Place, radius = 0.09, seg = Math.min(w, h, d) < 0.3 ? 1 : 2): this {
+  box(w: number, h: number, d: number, color: number, at?: Place, radius = 0.09, seg = PHONE || Math.min(w, h, d) < 0.3 ? 1 : 2): this {
     return this.add(new RoundedBoxGeometry(w, h, d, seg, Math.min(radius, w / 2.1, h / 2.1, d / 2.1)), color, at);
   }
   ball(r: number, color: number, at?: Place, seg = 16): this {
+    seg = round(seg);
     return this.add(new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.7)), color, at);
   }
   dome(r: number, color: number, at?: Place, seg = 18): this {
-    return this.add(new THREE.SphereGeometry(r, seg, 7, 0, Math.PI * 2, 0, Math.PI / 2), color, at);
+    return this.add(new THREE.SphereGeometry(r, round(seg), PHONE ? 5 : 7, 0, Math.PI * 2, 0, Math.PI / 2), color, at);
   }
   /** Any lathe-turned shape: a [radius, height] outline from bottom to top. */
   turn(outline: [number, number][], color: number, at?: Place, seg = 20): this {
-    return this.add(turned(outline, seg), color, at);
+    return this.add(turned(outline, round(seg)), color, at);
   }
   cyl(top: number, bottom: number, h: number, color: number, at?: Place, seg = 18): this {
     const b = Math.min(0.035, h / 5, top * 0.35, bottom * 0.35);
@@ -200,13 +204,13 @@ export class Toy {
     return this.turn([[0, -h / 2], [r - b, -h / 2], [r - b + o, -h / 2 + i], [r, -h / 2 + b], [r, h / 2 - b], [r - b + o, h / 2 - i], [r - b, h / 2], [0, h / 2]], color, at, seg);
   }
   cone(r: number, h: number, color: number, at?: Place, seg = 14): this {
-    return this.add(new THREE.ConeGeometry(r, h, seg), color, at);
+    return this.add(new THREE.ConeGeometry(r, h, round(seg)), color, at);
   }
   ring(r: number, tube: number, color: number, at?: Place, seg = 20): this {
-    return this.add(new THREE.TorusGeometry(r, tube, 8, seg), color, at);
+    return this.add(new THREE.TorusGeometry(r, tube, PHONE ? 6 : 8, round(seg)), color, at);
   }
   pill(r: number, len: number, color: number, at?: Place): this {
-    return this.add(new THREE.CapsuleGeometry(r, len, 4, 12), color, at);
+    return this.add(new THREE.CapsuleGeometry(r, len, PHONE ? 3 : 4, PHONE ? 8 : 12), color, at);
   }
   gem(r: number, color: number, at?: Place): this {
     return this.add(new THREE.OctahedronGeometry(r), color, at);

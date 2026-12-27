@@ -1,1 +1,69 @@
-# cart-game
+# Crumb Rally
+
+![Toy cars racing across a breakfast table](public/share.jpg)
+
+A toy car racing game for the browser. Eight tiny cars race through giant everyday places: a breakfast table, a back garden, a bath and a sewing table at night. It runs on computers, phones and tablets, with keyboard, touch or gamepad. There is nothing to install and no account to make.
+
+## Play it on your computer
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```bash
+npm install
+npm run dev
+```
+
+Then open the address it prints, normally `http://localhost:5173`.
+
+## How to drive
+
+| | Keyboard | Touch | Gamepad |
+|---|---|---|---|
+| Steer | Left and right arrows, or A and D | Slide your left thumb | Left stick |
+| Go | Up arrow or W | By itself | A or right trigger |
+| Brake and reverse | Down arrow or S | Brake | B or left trigger |
+| Hop and drift | Space or Shift | Hold Drift | Either shoulder button |
+| Use a sweet | X, E or Enter | Tap it | X or Y |
+| Look back | C or Q | | Press a stick |
+| Pause | Escape or P | Pause button | Menu |
+
+- **Drift:** hold drift while turning. The sparks go blue, orange and pink, and letting go gives a longer boost each time.
+- **Crumbs:** each one makes you a little faster, up to ten. Falling off or being hit costs some.
+- **Sweets:** drive through one to get an item. Cars further back get stronger ones.
+- **Ramps:** tap drift as you leave one for a trick, and land with a boost.
+- **Start:** press go just after the 1 appears for a flying start. Hold it from the beginning and the motor stalls.
+- **Slipstream:** stay close behind another car and it pulls you along.
+
+There are three ways to play: a single **race** against seven rivals, the **Crumb Cup** over all four tracks, and a **time trial** against a ghost of your best drive. Three speeds (Stroll, Dash and Rocket) set how fast the cars and how sharp the rivals are.
+
+Results, best times and settings are kept in the player's own browser. Nothing is sent anywhere.
+
+## Put it online with Cloudflare
+
+The game is only files, so it needs no database and no secrets.
+
+1. In the Cloudflare dashboard, open **Workers & Pages**, choose **Create**, then **Import a repository**, and pick this one.
+2. Keep the name `crumb-rally`. It has to match the name in `wrangler.jsonc`.
+3. Leave the build settings as they are and choose **Deploy**.
+
+Every change to `main` is then published by itself. To use your own domain, open the Worker's **Settings**, then **Domains & Routes**. After that, change `/share.jpg` in `index.html` to the full address, such as `https://example.com/share.jpg`, so that shared links show the picture everywhere.
+
+## Work on it
+
+```bash
+npm run build   # checks the types and builds the game into dist/
+npm test        # drives whole races without graphics, in about 15 seconds
+```
+
+| Where | What |
+|---|---|
+| `src/sim/` | The race itself: driving, tracks, items, rivals and rules. No graphics, so tests can run it |
+| `src/view/` | Everything that is drawn: cars, tracks, effects, camera |
+| `src/ui/` | Menus and the race display |
+| `src/audio/` | Sounds and music, all made by code while you play |
+| `src/game.ts` | Ties these together, frame by frame |
+| `scripts/` | Retakes the menu pictures, the share picture and the icon |
+
+A track is a list of points in `src/sim/tracks.ts`. The tests check that a new one can be driven, is wide enough and has no corners too tight to take.
+
+`NOTES.md` has the reasons behind the main choices.
