@@ -41,6 +41,8 @@ export class Controls {
   readonly tilt = new Tilt();
   private pad = { was: [] as boolean[], x: 0, y: 0 };
   onPause: () => void = () => {}; onNav: (n: Nav) => void = () => {}; onAny: () => void = () => {};
+  /** Whether the player last used a keyboard or a mouse rather than a finger. Laptops with a touch screen can pass for phones, and this tells them apart. */
+  keys = false;
   /** While driving, the arrow keys belong to the car and not to the page. */
   driving = false;
 
@@ -48,6 +50,7 @@ export class Controls {
     addEventListener('keydown', (e) => {
       this.onAny();
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (KEYS[e.code] || e.code === 'Escape') this.keys = true;
       if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) this.onPause(); return; }
       if (!this.driving) { const n = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' } as Record<string, Nav>)[e.code]; if (n && !(e.target instanceof HTMLInputElement && (n === 'left' || n === 'right'))) { e.preventDefault(); this.onNav(n); } return; }
       const k = KEYS[e.code]; if (!k) return;
@@ -55,7 +58,7 @@ export class Controls {
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('blur', () => { this.down.clear(); Object.assign(this.touch, { steer: 0, key: 0, drift: false, brake: false, back: false }); });
-    addEventListener('pointerdown', () => this.onAny());
+    addEventListener('pointerdown', (e) => { if (e.pointerType !== 'pen') this.keys = e.pointerType === 'mouse'; this.onAny(); }, true);
   }
   private held(k: string): boolean { for (const c of this.down) if (KEYS[c] === k) return true; return false; }
   use(): void { this.tapped = true; }

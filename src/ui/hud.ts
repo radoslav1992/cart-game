@@ -13,6 +13,8 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** Everything drawn over a race: place, lap, sweets, the small map, big words and the touch buttons. */
 export class Hud {
   readonly root: HTMLElement;
+  /** Whether the buttons for fingers are on the screen. */
+  private touch = TOUCH;
   private place = h('div', { class: 'place' }); private lap = h('div', { class: 'lap' }); private goal = h('div', { class: 'goal' }); private gapFor = 0; private pale: SVGElement[] = []; private clock = h('div', { class: 'clock' });
   private itemImg = h('img', { alt: '', width: 256, height: 256 }); private count = h('b', {}); private item = h('button', { class: 'item', type: 'button', tabindex: -1, 'aria-label': 'Use item' }, this.itemImg, this.count);
   private crumbs = h('div', { class: 'crumbs', 'aria-hidden': 'true' }); private big = h('div', { class: 'big', role: 'status' }); private hint = h('div', { class: 'hint', role: 'status' }); private warn = h('div', { class: 'warn' }, h('img', { src: picture('item-wasp'), alt: 'A wasp is chasing you', width: 256, height: 256 }));
@@ -26,7 +28,12 @@ export class Hud {
       h('div', { class: 'left' }, trial ? null : this.place, h('div', { class: 'facts' }, this.lap, this.clock, trial ? this.goal : null), this.crumbs), this.item,
       h('div', { class: 'right' }, h('button', { class: 'pause', type: 'button', tabindex: -1, 'aria-label': 'Pause', onclick: pause }, h('i', {}), h('i', {})), m), this.big, this.hint, this.warn);
     this.item.addEventListener('pointerdown', (e) => { e.preventDefault(); controls.use(); });
-    controls.touch.on = TOUCH; if (TOUCH) pads(this.root, controls);
+    controls.touch.on = TOUCH; if (TOUCH) pads(this.root, controls); this.hands();
+  }
+  /** The buttons go when somebody drives with the keyboard, and come back when a finger touches the screen. */
+  private hands(): void {
+    const touch = TOUCH && !this.controls.keys; if (touch === this.touch) return;
+    this.touch = touch; this.root.classList.toggle('touch', touch); Object.assign(this.controls.touch, { on: touch, steer: 0, key: 0, drift: false, brake: false, back: false });
   }
   /** The kind of steering was changed while the race stood still. */
   wheel(): void { if (TOUCH) wheel(this.root, this.controls); }
@@ -47,6 +54,7 @@ export class Hud {
   }
 
   update(race: Race, you: Car, dt: number, game: Game): void {
+    this.hands(); const touch = this.touch;
     if (this.trial) this.chase(game, dt);
     if (!this.trial && this.write(this.place, `${you.rank}<sup>${ending(you.rank)}</sup>`)) { this.place.classList.remove('jump'); void this.place.offsetWidth; this.place.classList.add('jump'); }
     this.write(this.lap, `Lap ${Math.min(race.laps, Math.max(1, you.lap + 1))} of ${race.laps}`); this.write(this.clock, clock(Math.max(0, you.time)));
@@ -73,11 +81,11 @@ export class Hud {
 
     if (!saved.seen && !you.done) {
       const t = race.time;
-      if (t > -3.2 && t < -1) this.tell('start', TOUCH ? { thumb: 'Slide your thumb left and right to move across the road.', arrows: 'Hold an arrow to move across the road.', tilt: 'Turn the phone like a wheel to move across the road.' }[saved.wheel === 'tilt' && !this.controls.tilt.on ? 'thumb' : saved.wheel] : 'Hold <kbd>↑</kbd> or <kbd>W</kbd> to drive. Press it just after “1” for a flying start.', 3.2);
-      if (t > 6 && !this.hintFor) this.tell('drift', TOUCH ? (saved.aid === 'lots' ? 'Hold Drift all the way through a bend. The longer the bend, the bigger the boost at the end.' : 'In a bend, hold Drift and keep steering. Let go when the sparks change colour.') : 'In a bend, hold <kbd>Space</kbd> and keep steering. Let go when the sparks change colour.', 7);
-      if (you.item && !you.roulette) this.tell('item', `${TOUCH ? 'Tap the sweet to use it' : 'Press <kbd>E</kbd> to use it'}. ${ITEMS[you.item].name}: ${ITEMS[you.item].does.toLowerCase()}.`, 6);
+      if (t > -3.2 && t < -1) this.tell('start', touch ? { thumb: 'Slide your thumb left and right to move across the road.', arrows: 'Hold an arrow to move across the road.', tilt: 'Turn the phone like a wheel to move across the road.' }[saved.wheel === 'tilt' && !this.controls.tilt.on ? 'thumb' : saved.wheel] : 'Drive with <kbd>↑</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>D</kbd>. Go just after “1” for a flying start.', 4.2);
+      if (t > 6 && !this.hintFor) this.tell('drift', touch ? (saved.aid === 'lots' ? 'Hold Drift all the way through a bend. The longer the bend, the bigger the boost at the end.' : 'In a bend, hold Drift and keep steering. Let go when the sparks change colour.') : 'In a bend, hold <kbd>Space</kbd> and keep steering. Let go when the sparks change colour.', 7);
+      if (you.item && !you.roulette) this.tell('item', `${touch ? 'Tap the sweet to use it' : 'Press <kbd>E</kbd> to use it'}. ${ITEMS[you.item].name}: ${ITEMS[you.item].does.toLowerCase()}.`, 6);
       if (you.crumbs >= 3 && !this.hintFor) this.tell('crumbs', 'Every crumb you carry makes you a little faster. You can hold ten.', 5);
-      if (you.lap >= 1 && !this.hintFor) this.tell('ramp', TOUCH ? 'Tap Drift as you leave a ramp for a trick and a boost.' : 'Tap <kbd>Space</kbd> as you leave a ramp for a trick and a boost.', 6);
+      if (you.lap >= 1 && !this.hintFor) this.tell('ramp', touch ? 'Tap Drift as you leave a ramp for a trick and a boost.' : 'Tap <kbd>Space</kbd> as you leave a ramp for a trick and a boost.', 6);
     }
     if (this.bigFor > 0 && (this.bigFor -= dt) <= 0) this.big.classList.remove('on');
     if (this.hintFor > 0 && (this.hintFor -= dt) <= 0) { this.hintFor = 0; this.hint.classList.remove('on'); }
