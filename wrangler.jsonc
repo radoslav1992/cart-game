@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "crumb-rally",
+  "compatibility_date": "2026-12-17",
+  // Cloudflare keeps separate build settings for `main` and for other branches. When its build command
+  // is missing, this line has Wrangler build the game itself.
+  "build": { "command": "npm run build" },
+  // The whole game is files. Addresses that do not exist get public/404.html, and say so to search engines.
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
+  // Cloudflare publishes a test copy of every branch that is not live, and fails the branch without this block.
+  "previews": {}
+}

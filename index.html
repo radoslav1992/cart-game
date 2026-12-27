@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Crumb Rally</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Race toy cars across the breakfast table, the garden, the bath and a sewing table at night. Free, in your browser, with nothing to install.">
+    <meta name="theme-color" content="#2c1408">
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta property="og:title" content="Crumb Rally">
+    <meta property="og:description" content="Toy car racing, from breakfast to bedtime. Free, in your browser.">
+    <meta property="og:type" content="website">
+    <style>
+      body { margin: 0; background: #2c1408; }
+      #loading { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 1.2rem; background: #2c1408; color: #fff8e7; font: 500 18px/1.4 'Barlow Semi Condensed', 'Arial Narrow', sans-serif; text-align: center; transition: opacity .45s; }
+      #loading.gone { opacity: 0; pointer-events: none; }
+      #loading p { margin: 0; max-width: 36ch; padding: 0 1rem; }
+      /* A biscuit that is eaten while you wait. */
+      #loading i { width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle, #5a2e12 0 5px, transparent 6px) 14px 10px / 31px 29px, #e2a04c; box-shadow: inset 0 0 0 7px #c57f31; -webkit-mask: conic-gradient(from 20deg, #000 72%, transparent 0); mask: conic-gradient(from 20deg, #000 72%, transparent 0); animation: turn 2.4s linear infinite; }
+      #loading.stuck i { display: none; }
+      @keyframes turn { to { transform: rotate(1turn); } }
+      @media (prefers-reduced-motion: reduce) { #loading i { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <canvas aria-label="The race"></canvas>
+    <div id="ui"></div>
+    <div id="loading" role="status"><i></i><p>Clearing the breakfast table</p></div>
+    <noscript><p style="position:fixed;inset:40% 10% auto;z-index:30;color:#fff8e7;font:18px sans-serif;text-align:center">Crumb Rally is a game and needs JavaScript. Please switch it on for this page.</p></noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
