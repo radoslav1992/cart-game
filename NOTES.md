@@ -14,7 +14,8 @@ Three games were suggested as inspiration: Re-Volt, Crash Bandicoot's racing gam
 - **No server.** Results live in the player's browser. This keeps the first version free to run, with no personal data. Online leaderboards or accounts would need a database.
 - **No shop.** Nothing is sold in the game yet.
 - **Everything is made by code**, apart from the two fonts, which are free to use. There are no bought models, pictures, sounds or music.
-- **Steering help is on by default.** It only acts near the edge of the road and never drives for the player. It can be switched off in the settings.
+- **Steering help has three levels.** "Some" is where computers start: it only acts near the edge of the road. "Lots" is where phones start: the car follows the bends by itself, the player chooses where on the road to be, a drift always goes with the bend and pays out when the bend ends. "Off" leaves everything to the player.
+- **Phones can be steered in three ways:** sliding a thumb anywhere on the screen, two arrow buttons, or turning the phone like a wheel. The thumb is where everyone starts.
 - **Touch cars drive forward by themselves**, because two thumbs are already busy with steering, drifting and items.
 - **Stroll is the first speed offered.** A beginner should finish in the middle of the field, and someone who drifts should win.
 
@@ -29,7 +30,8 @@ Three games were suggested as inspiration: Re-Volt, Crash Bandicoot's racing gam
 
 ## Checked
 
-- 40 tests drive whole races on every track and speed: all cars finish, every rival can win, nobody gets stuck, bends are wide enough, drifts pay, falls cost crumbs, a run in a time trial is repeatable.
+- 46 tests drive whole races on every track and speed: all cars finish, every rival can win, nobody gets stuck, bends are wide enough, drifts pay, falls cost crumbs, a run in a time trial is repeatable, and every track can be driven on a phone without touching the wheel.
+- A pretend thumb, slow and shaky, drives every track at two speeds. With the steering of version 1 it came last each time, with 31 to 49 bumps into the walls. Now it hits 10 at most and ends anywhere from first to last.
 - In a browser: every menu on a computer, a phone held upright and a phone held sideways, a whole cup to the prizes, a time trial with its ghost, pausing, settings, real touches and a gamepad.
 
 It has not been tried on real phones yet, only on phone-sized windows. Speed on older phones is the main thing to look at.

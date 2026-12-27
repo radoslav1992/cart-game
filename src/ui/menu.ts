@@ -1,7 +1,7 @@
 import type { Game, Setup } from '../game';
 import { trackOf } from '../game';
 import type { Nav } from '../input';
-import { save, saved, type Quality } from '../save';
+import { save, saved, type Aid, type Quality, type Wheel } from '../save';
 import { ITEMS, PACES, POINTS, RACERS, RACER_IDS, type ItemId, type PaceId, type RacerId } from '../sim/config';
 import { TRACKS, TRACK_IDS, type TrackId } from '../sim/tracks';
 import { clock, h, img, map, nth } from './dom';
@@ -98,6 +98,8 @@ export class Menu {
   // ---- racing
   private async race(s: Setup): Promise<void> {
     const { game } = this;
+    // Phones only tell how they are held after a press, so this may not wait.
+    if (!FINE && saved.wheel === 'tilt') void game.controls.tilt.start(); else game.controls.tilt.stop();
     await this.covered(TRACKS[s.track].name, () => {
       this.lift(null); this.put('driving', null); this.screen!.hidden = true; game.begin(s); const race = game.race!, you = race.you!;
       this.hud = new Hud(race, you, !!s.trial, game.controls, (x) => game.sound.play(x, x === 'tick' ? 1 : 0.8), () => this.pause()); this.root.insertBefore(this.hud.root, this.cloth); (document.activeElement as HTMLElement | null)?.blur();
@@ -154,11 +156,22 @@ export class Menu {
     const { game } = this, close = (): void => { save(); back(); };
     const range = (name: string, key: 'sounds' | 'music'): HTMLElement => h('label', { class: 'row' }, h('span', {}, name), h('input', { type: 'range', min: 0, max: 1, step: 0.1, value: saved[key], oninput: (e) => { saved[key] = Number((e.target as HTMLInputElement).value); game.sound.set(saved.sounds, saved.music); if (key === 'sounds') game.sound.play('click'); } }));
     const flip = (name: string, says: string, get: () => boolean, set: (v: boolean) => void): HTMLElement => { const b = h('button', { class: 'row switch', type: 'button', role: 'switch', 'aria-checked': String(get()), onclick: () => { set(!get()); b.setAttribute('aria-checked', String(get())); game.sound.play('click'); } }, h('span', {}, name, h('small', {}, says)), h('i', {})); return b; };
-    const q = (Object.entries({ auto: 'Auto', high: 'Best', medium: 'Good', low: 'Fast' }) as [Quality, string][]).map(([id, name]) => h('button', { type: 'button', class: id === saved.quality ? 'on' : '', 'aria-pressed': String(id === saved.quality), onclick: () => { saved.quality = id; if (id === 'auto') saved.step = 0; game.quality(id); q.forEach((b, i) => { const on = ['auto', 'high', 'medium', 'low'][i] === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); game.sound.play('click'); } }, name));
-    const keys: [string, string][] = FINE ? [['Drive and brake', '↑ ↓ or W S'], ['Steer', '← → or A D'], ['Hop and drift', 'Space or Shift'], ['Use a sweet', 'E or Enter'], ['Look back', 'Q'], ['Pause', 'Esc']] : [['Steer', 'Slide your left thumb'], ['Hop and drift', 'Hold Drift'], ['Use a sweet', 'Tap it']];
+    /** A row with a few words to choose from. What the choice means is written under its name. */
+    const pick = <T extends string>(name: string, now: T, all: Record<T, [name: string, says?: string]>, set: (v: T) => void): HTMLElement => {
+      const ids = Object.keys(all) as T[], says = h('small', {}, all[now][1] ?? '');
+      const list = ids.map((id) => h('button', { type: 'button', class: id === now ? 'on' : '', 'aria-pressed': String(id === now), onclick: () => { set(id); says.textContent = all[id][1] ?? ''; list.forEach((b, i) => { b.classList.toggle('on', ids[i] === id); b.setAttribute('aria-pressed', String(ids[i] === id)); }); game.sound.play('click'); } }, all[id][0]));
+      return h('div', { class: `row pick${all[now][1] ? ' long' : ''}` }, h('span', {}, name, all[now][1] ? says : null), h('div', { class: 'choice', role: 'group', 'aria-label': name }, ...list));
+    };
+    const aid = pick<Aid>('Steering help', saved.aid, { lots: ['Lots', 'Follows the bends. You move left and right across the road.'], some: ['Some', 'Only turns you away from the edge of the road.'], off: ['Off', 'You do all of the steering.'] }, (v) => { saved.aid = v; game.helpful(); });
+    const wheel = FINE ? null : pick<Wheel>('Steer with', saved.wheel, { thumb: ['Thumb', 'Slide anywhere on the screen.'], arrows: ['Arrows', 'Two big buttons on the left.'], tilt: ['Tilt', 'Turn the phone like a wheel. Your thumb still works too.'] }, (v) => {
+      saved.wheel = v; this.hud?.wheel(); const { tilt } = game.controls; if (v !== 'tilt') { tilt.stop(); return; }
+      void tilt.start().then((ok) => { if (!ok) wheel!.querySelector('small')!.textContent = 'This phone does not say how it is held. Your thumb still works.'; });
+    });
+    const picture = pick<Quality>('Picture', saved.quality, { auto: ['Auto'], high: ['Best'], medium: ['Good'], low: ['Fast'] }, (v) => { saved.quality = v; if (v === 'auto') saved.step = 0; game.quality(v); });
+    const keys: [string, string][] = FINE ? [['Drive and brake', '↑ ↓ or W S'], ['Steer', '← → or A D'], ['Hop and drift', 'Space or Shift'], ['Use a sweet', 'E or Enter'], ['Look back', 'Q'], ['Pause', 'Esc']] : [['Drive', 'By itself'], ['Hop and drift', 'Hold Drift'], ['Use a sweet', 'Tap it']];
     const pads: [string, string][] = FINE ? [['Gamepad', 'A drive, B brake, bumpers drift, X sweet']] : [];
     this.layer('settings', close, h('div', { class: 'sheet' }, h('header', {}, h('h2', {}, 'Settings'), h('button', { class: 'go small', type: 'button', 'data-first': true, onclick: this.click(close) }, 'Done')),
-      h('div', { class: 'cols' }, h('div', {}, range('Sounds', 'sounds'), range('Music', 'music'), flip('Steering help', 'Turns you away from the edge of the road', () => saved.help, (v) => { saved.help = v; game.helpful(v); }), flip('Calm camera', 'No shaking, tilting or rushing', () => saved.calm, (v) => { saved.calm = v; }), h('div', { class: 'row' }, h('span', {}, 'Picture'), h('div', { class: 'choice', role: 'group', 'aria-label': 'Picture' }, ...q))),
+      h('div', { class: 'cols' }, h('div', {}, wheel, wheel && aid, range('Sounds', 'sounds'), range('Music', 'music'), wheel ? null : aid, flip('Calm camera', 'No shaking, tilting or rushing', () => saved.calm, (v) => { saved.calm = v; }), FINE ? null : flip('Buzz', 'A short shake for sparks and bumps', () => saved.buzz, (v) => { saved.buzz = v; }), picture),
         h('div', {}, h('dl', { class: 'keys' }, ...[...keys, ...pads].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])), h('ul', { class: 'sweets' }, ...(Object.keys(ITEMS) as ItemId[]).filter((i) => i !== 'sugar3').map((i) => h('li', {}, img(`item-${i}`), h('span', {}, h('b', {}, ITEMS[i].name), ITEMS[i].does))))))));
   }
 }

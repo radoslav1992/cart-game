@@ -87,12 +87,12 @@ export class Game {
   begin(s: Setup): void {
     this.setup = s; this.load(s.track);
     const race = this.race = new Race({ track: trackOf(s.track), pace: s.pace, you: s.racer, rivals: s.trial ? 0 : 7, seed: Math.floor(Math.random() * 1e6), items: !s.trial, alone: s.trial, grid: s.grid });
-    this.path = []; this.ghost = s.trial ? saved.records[s.track] ?? null : null; race.you!.help = saved.help ? 0.85 : 0;
+    this.path = []; this.ghost = s.trial ? saved.records[s.track] ?? null : null; this.helpful();
     this.stage.enter(race, !!this.ghost); this.to('arrive'); this.sound.band(s.track);
   }
   /** Draws once with everything in view, so that the first seconds of a race do not stutter. */
   warm(): void { this.renderer.compile(this.world!.scene, this.chase.camera); this.draw(0); }
-  helpful(on: boolean): void { const you = this.race?.you; if (you) you.help = on ? 0.85 : 0; }
+  helpful(): void { const you = this.race?.you; if (you) { you.help = saved.aid === 'off' ? 0 : 0.85; you.lane = saved.aid === 'lots' ? 1 : 0; } }
 
   private tick(now: number): void {
     const ms = this.last ? now - this.last : 16; this.last = now; const dt = Math.min(0.1, ms / 1000);
@@ -130,7 +130,9 @@ export class Game {
     if (run || !race) { stage.update(run, mix, chase.camera); world.update(race, this.time, focus); }
     if (race && !this.paused) race.events.length = 0;
     const cam = chase.camera, w = innerWidth, h = innerHeight;
-    if (this.frame[0] || this.frame[1]) cam.setViewOffset(w, h, -this.frame[0] * w, -this.frame[1] * h, w, h); else if (cam.view) cam.clearViewOffset();
+    // On an upright phone the car sits a little higher, clear of the thumbs.
+    const [fx, fy] = this.view === 'race' || this.view === 'arrive' ? [0, -0.07 * chase.tall] : this.frame;
+    if (fx || fy) cam.setViewOffset(w, h, -fx * w, -fy * h, w, h); else if (cam.view) cam.clearViewOffset();
     cam.updateMatrixWorld();
     if (STEPS[this.step].lens) {
       const lens = (this.lens ??= new Lens(this.renderer)), d = cam.position.distanceTo(focus), shown = this.view === 'show' || this.view === 'demo';

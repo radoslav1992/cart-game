@@ -19,7 +19,7 @@ Then open the address it prints, normally `http://localhost:5173`.
 
 | | Keyboard | Touch | Gamepad |
 |---|---|---|---|
-| Steer | Left and right arrows, or A and D | Slide your left thumb | Left stick |
+| Steer | Left and right arrows, or A and D | Slide a thumb anywhere, or choose arrows or tilting in the settings | Left stick |
 | Go | Up arrow or W | By itself | A or right trigger |
 | Brake and reverse | Down arrow or S | Brake | B or left trigger |
 | Hop and drift | Space or Shift | Hold Drift | Either shoulder button |
@@ -28,6 +28,7 @@ Then open the address it prints, normally `http://localhost:5173`.
 | Pause | Escape or P | Pause button | Menu |
 
 - **Drift:** hold drift while turning. The sparks go blue, orange and pink, and letting go gives a longer boost each time.
+- **On a phone:** the car follows the bends by itself, and you move it left and right across the road. Hold Drift all through a bend and the boost comes at the end. "Steering help" in the settings changes this.
 - **Crumbs:** each one makes you a little faster, up to ten. Falling off or being hit costs some.
 - **Sweets:** drive through one to get an item. Cars further back get stronger ones.
 - **Ramps:** tap drift as you leave one for a trick, and land with a boost.

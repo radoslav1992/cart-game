@@ -4,9 +4,13 @@ import type { TrackId } from './sim/tracks';
 export type Quality = 'auto' | 'high' | 'medium' | 'low';
 /** A drive as a list of numbers: x, y, z and direction, ten times a second, in hundredths. */
 export interface Record_ { time: number; lap: number; racer: RacerId; path: number[] }
+/** How much the car follows the road by itself: all along it, only at the edges, or not at all. */
+export type Aid = 'lots' | 'some' | 'off';
+/** How a phone is steered. */
+export type Wheel = 'thumb' | 'arrows' | 'tilt';
 export interface Saved {
   racer: RacerId; track: TrackId; pace: PaceId;
-  help: boolean; sounds: number; music: number; quality: Quality; calm: boolean;
+  aid: Aid; wheel: Wheel; buzz: boolean; sounds: number; music: number; quality: Quality; calm: boolean;
   /** Step of the automatic picture quality that ran smoothly last time. */
   step: number;
   /** Best finishing place on each track and speed, and in the cup. */
@@ -15,10 +19,17 @@ export interface Saved {
   seen: boolean;
 }
 const KEY = 'crumb-rally';
-const fresh = (): Saved => ({ racer: 'pim', track: 'breakfast', pace: 'stroll', help: true, sounds: 0.8, music: 0.6, quality: 'auto', calm: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, step: 0, places: {}, cups: {}, records: {}, seen: false });
+const asks = (q: string): boolean => typeof matchMedia !== 'undefined' && matchMedia(q).matches;
+const fresh = (): Saved => ({ racer: 'pim', track: 'breakfast', pace: 'stroll', aid: asks('(pointer: coarse)') ? 'lots' : 'some', wheel: 'thumb', buzz: true, sounds: 0.8, music: 0.6, quality: 'auto', calm: asks('(prefers-reduced-motion: reduce)'), step: 0, places: {}, cups: {}, records: {}, seen: false });
 
 function load(): Saved {
-  try { return { ...fresh(), ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Saved>) }; } catch { return fresh(); }
+  try {
+    const was = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Saved> & { help?: boolean };
+    // Steering help used to be on or off.
+    if (was.help === false) was.aid ??= 'off';
+    delete was.help;
+    return { ...fresh(), ...was };
+  } catch { return fresh(); }
 }
 export const saved = load();
 /** Private windows and full disks refuse to save. The game goes on without it. */
