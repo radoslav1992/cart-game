@@ -1,3 +1,4 @@
+import type { Game } from '../game';
 import type { Controls } from '../input';
 import { saved } from '../save';
 import type { Car } from '../sim/car';
@@ -12,7 +13,7 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** Everything drawn over a race: place, lap, sweets, the small map, big words and the touch buttons. */
 export class Hud {
   readonly root: HTMLElement;
-  private place = h('div', { class: 'place' }); private lap = h('div', { class: 'lap' }); private clock = h('div', { class: 'clock' });
+  private place = h('div', { class: 'place' }); private lap = h('div', { class: 'lap' }); private goal = h('div', { class: 'goal' }); private gapFor = 0; private pale: SVGElement[] = []; private clock = h('div', { class: 'clock' });
   private itemImg = h('img', { alt: '', width: 256, height: 256 }); private count = h('b', {}); private item = h('button', { class: 'item', type: 'button', tabindex: -1, 'aria-label': 'Use item' }, this.itemImg, this.count);
   private crumbs = h('div', { class: 'crumbs', 'aria-hidden': 'true' }); private big = h('div', { class: 'big', role: 'status' }); private hint = h('div', { class: 'hint', role: 'status' }); private warn = h('div', { class: 'warn' }, h('img', { src: picture('item-wasp'), alt: 'A wasp is chasing you', width: 256, height: 256 }));
   private dots: SVGElement[] = []; private written = new Map<HTMLElement, string>(); private spin = 0; private bigFor = 0; private hintFor = 0; private lastItem: string | null = null; private told = new Set<string>(); private wrongTick = 0;
@@ -22,7 +23,7 @@ export class Hud {
     for (const c of [...race.cars].reverse()) { const d = svg('circle', { r: c === you ? 11 : 7.5, fill: RACERS[c.racer].color, class: c === you ? 'me' : '' }); this.dots[c.id] = d; m.append(d); }
     for (let i = 0; i < 10; i++) this.crumbs.append(h('i', {}));
     this.root = h('div', { class: `hud${TOUCH ? ' touch' : ''}${trial ? ' trial' : ''}` },
-      h('div', { class: 'left' }, trial ? null : this.place, h('div', { class: 'facts' }, this.lap, this.clock), this.crumbs), this.item,
+      h('div', { class: 'left' }, trial ? null : this.place, h('div', { class: 'facts' }, this.lap, this.clock, trial ? this.goal : null), this.crumbs), this.item,
       h('div', { class: 'right' }, h('button', { class: 'pause', type: 'button', tabindex: -1, 'aria-label': 'Pause', onclick: pause }, h('i', {}), h('i', {})), m), this.big, this.hint, this.warn);
     this.item.addEventListener('pointerdown', (e) => { e.preventDefault(); controls.use(); });
     controls.touch.on = TOUCH; if (TOUCH) pads(this.root, controls);
@@ -33,10 +34,22 @@ export class Hud {
   say(text: string, seconds = 1.3, cls = ''): void { this.big.className = 'big'; void this.big.offsetWidth; this.big.className = `big on ${cls}`; this.written.delete(this.big); this.write(this.big, text); this.bigFor = seconds; }
   tell(id: string, text: string, seconds = 5): void { if (this.told.has(id)) return; this.told.add(id); this.write(this.hint, text); this.hint.classList.add('on'); this.hintFor = seconds; }
 
-  update(race: Race, you: Car, dt: number, best: number | null): void {
-    const L = race.track.length;
+  /** Time trials: the teaspoon to win, its time, and how far you are behind or ahead of the pale car. */
+  private chase(game: Game, dt: number): void {
+    game.ghosts.forEach((g, i) => {
+      const d = this.pale[i] ??= svg('circle', { r: 8, class: 'pale', fill: `#${g.color.toString(16).padStart(6, '0')}` }); if (!d.parentNode) this.dots[0].before(d);
+      d.setAttribute('visibility', g.at ? 'visible' : 'hidden'); if (g.at) d.setAttribute('transform', `translate(${g.at[0].toFixed(1)} ${g.at[2].toFixed(1)})`);
+    });
+    if ((this.gapFor -= dt) > 0) return; this.gapFor = 0.2;
+    const c = game.chasing(); if (!c) return;
+    const gap = c.gap === null ? '' : `<b class="${c.gap < 0 ? 'ahead' : 'behind'}">${c.gap < 0 ? '−' : '+'}${Math.abs(c.gap).toFixed(1)}</b>`;
+    this.write(this.goal, c.spoon ? `<i class="spoon small ${c.spoon}"></i><span>${clock(c.time)}</span>${gap}` : c.best ? `<span>best ${clock(c.best)}</span>${gap}` : '');
+  }
+
+  update(race: Race, you: Car, dt: number, game: Game): void {
+    if (this.trial) this.chase(game, dt);
     if (!this.trial && this.write(this.place, `${you.rank}<sup>${ending(you.rank)}</sup>`)) { this.place.classList.remove('jump'); void this.place.offsetWidth; this.place.classList.add('jump'); }
-    this.write(this.lap, `Lap ${Math.min(race.laps, Math.max(1, you.lap + 1))} of ${race.laps}`); this.write(this.clock, clock(Math.max(0, you.time)) + (best ? `<small>best ${clock(best)}</small>` : ''));
+    this.write(this.lap, `Lap ${Math.min(race.laps, Math.max(1, you.lap + 1))} of ${race.laps}`); this.write(this.clock, clock(Math.max(0, you.time)));
     [...this.crumbs.children].forEach((e, i) => e.classList.toggle('on', i < you.crumbs));
     race.cars.forEach((c) => { this.dots[c.id].setAttribute('transform', `translate(${c.x.toFixed(1)} ${c.z.toFixed(1)})`); });
 
@@ -68,6 +81,5 @@ export class Hud {
     }
     if (this.bigFor > 0 && (this.bigFor -= dt) <= 0) this.big.classList.remove('on');
     if (this.hintFor > 0 && (this.hintFor -= dt) <= 0) { this.hintFor = 0; this.hint.classList.remove('on'); }
-    void L;
   }
 }

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Sound } from './audio/Sound';
 import { Controls } from './input';
-import { save, saved, type Quality, type Record_ } from './save';
+import { save, saved, type Quality } from './save';
 import type { Car } from './sim/car';
+import { CHAMPIONS, championDrive, Diary, gapTo, SPOONS, spoonOf, type Drive } from './sim/champions';
 import { PACES, type PaceId, type RacerId } from './sim/config';
 import { clamp, lerp, wrap } from './sim/math';
 import { Race } from './sim/race';
@@ -34,7 +35,9 @@ export class Game {
   paused = false;
   /** Where in the window the car on show stands, from the middle, in parts of the window. */
   frame: [number, number] = [0, 0];
-  private path: number[] = []; ghost: Record_ | null = null; private doneFor = 0;
+  private diary = new Diary(); private doneFor = 0;
+  /** In a time trial, the pale cars on the road: your best drive, and the champion who holds the next teaspoon. */
+  ghosts: { drive: Drive; racer: RacerId; color: number; spoon: number | null; at: [number, number, number, number] | null }[] = [];
   /** Called every frame of a race, before the list of happenings is emptied. */
   onFrame: (race: Race, you: Car, dt: number) => void = () => {}; onFinish: () => void = () => {}; private told = false;
 
@@ -52,7 +55,7 @@ export class Game {
   resize(): void {
     const w = innerWidth, h = innerHeight; if (!w || !h) return;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(STEPS[this.step].pixels / (w * h)))); this.renderer.setSize(w, h, false);
-    this.chase?.resize(w, h);
+    this.chase?.resize(w, h); this.world?.thin(this.step === STEPS.length - 1);
   }
   /** Draws less when frames take too long. If that did not help, the device is holding frames back on purpose, so the better picture returns. */
   private watch(ms: number): void {
@@ -79,7 +82,7 @@ export class Game {
     if (this.view === 'demo') return;
     const race = this.race = new Race({ track: trackOf(this.trackId!), pace: 'dash', you: null, rivals: 8, laps: 999, seed: Math.floor(Math.random() * 1e6) });
     this.setup = null; for (let i = 0; i < 780; i++) race.step(DT);
-    race.events.length = 0; this.stage.enter(race, false); this.star = Math.floor(Math.random() * 8); this.to('demo'); this.sound.band(this.trackId, true);
+    race.events.length = 0; this.stage.enter(race, []); this.star = Math.floor(Math.random() * 8); this.to('demo'); this.sound.band(this.trackId, true);
   }
   /** One car on the start line, to be looked at from close by. */
   show(racer: RacerId, near = 9): void { this.race = null; this.setup = null; this.stage.show(racer, trackOf(this.trackId!).point(-6)); const was = this.frame, t = this.view === 'show' ? this.since : 0; this.to('show'); this.frame = was; this.since = t; this.near = near; this.sound.band(this.trackId, true); }
@@ -87,8 +90,13 @@ export class Game {
   begin(s: Setup): void {
     this.setup = s; this.load(s.track);
     const race = this.race = new Race({ track: trackOf(s.track), pace: s.pace, you: s.racer, rivals: s.trial ? 0 : 7, seed: Math.floor(Math.random() * 1e6), items: !s.trial, alone: s.trial, grid: s.grid });
-    this.path = []; this.ghost = s.trial ? saved.records[s.track] ?? null : null; this.helpful();
-    this.stage.enter(race, !!this.ghost); this.to('arrive'); this.sound.band(s.track);
+    this.diary = new Diary(); this.ghosts = []; this.helpful();
+    if (s.trial) {
+      const best = saved.records[s.track], spoon = spoonOf(s.track, best?.time) - 1;
+      if (best) this.ghosts.push({ drive: best, racer: best.racer, color: 0xcfe9ff, spoon: null, at: null });
+      if (spoon >= 0) this.ghosts.push({ drive: championDrive(race.track, s.track, spoon), racer: CHAMPIONS[s.track].racer, color: [0xffc02e, 0xe8eef4, 0xe0814a][spoon], spoon, at: null });
+    }
+    this.stage.enter(race, this.ghosts); this.to('arrive'); this.sound.band(s.track);
   }
   /** Draws once with everything in view, so that the first seconds of a race do not stutter. */
   warm(): void { this.renderer.compile(this.world!.scene, this.chase.camera); this.draw(0); }
@@ -108,7 +116,7 @@ export class Game {
     if (race && this.view !== 'arrive') {
       this.left += run;
       if (you && !you.done && !this.paused) { this.controls.read(you.input, run); if (race.time < 0) you.input.item = false; }
-      while (this.left >= DT) { this.left -= DT; stage.remember(); race.step(DT); if (you && this.setup?.trial) this.record(race, you); }
+      while (this.left >= DT) { this.left -= DT; stage.remember(); race.step(DT); if (you && this.setup?.trial) this.diary.note(race, you); }
       mix = this.left / DT;
     }
     if (this.view === 'arrive' && race && you) {
@@ -142,18 +150,26 @@ export class Game {
   /** Rain of paper for the winners. */
   cheer(): void { if (this.view === 'show' && !this.paused) this.stage.confetti(this.world!.track.point(-6)); }
 
-  /** Time trials: writes down your drive, and shows the best one as a pale car. */
-  private record(race: Race, you: Car): void { if (race.time < 0 || you.done && you.time < race.time - 1) return; if (Math.floor(race.time * 10) * 4 >= this.path.length) this.path.push(Math.round(you.x * 100), Math.round(you.y * 100), Math.round(you.z * 100), Math.round(you.yaw * 100)); }
   private haunt(race: Race): void {
-    const g = this.ghost; if (!g) return;
-    const f = race.time * 10, i = Math.floor(f), p = g.path; if (f < 0 || (i + 2) * 4 > p.length) { this.stage.setGhost(null); return; }
-    const k = f - i, at = (o: number): number => lerp(p[i * 4 + o], p[i * 4 + 4 + o], k) / 100, a = p[i * 4 + 3] / 100, b = p[i * 4 + 7] / 100;
-    this.stage.setGhost(Math.hypot(p[i * 4] - p[i * 4 + 4], p[i * 4 + 2] - p[i * 4 + 6]) > 900 ? null : [at(0), at(1), at(2), a + wrap(b - a) * k]);
+    const f = race.time * 10, i = Math.floor(f), k = f - i;
+    this.ghosts.forEach((g, n) => {
+      const p = g.drive.path; g.at = null;
+      if (f >= 0 && (i + 2) * 4 <= p.length && Math.hypot(p[i * 4] - p[i * 4 + 4], p[i * 4 + 2] - p[i * 4 + 6]) < 900) {
+        const at = (o: number): number => lerp(p[i * 4 + o], p[i * 4 + 4 + o], k) / 100, a = p[i * 4 + 3] / 100, b = p[i * 4 + 7] / 100; g.at = [at(0), at(1), at(2), a + wrap(b - a) * k];
+      }
+      this.stage.setGhost(n, g.at);
+    });
+  }
+  /** What a time trial is about right now: your best time, the teaspoon to win next, and how far behind its champion you are. */
+  chasing(): { best: number | null; spoon: string | null; time: number; gap: number | null } | null {
+    const { race, setup } = this, you = race?.you; if (!race || !you || !setup?.trial) return null;
+    const own = this.ghosts.find((g) => g.spoon === null), champ = this.ghosts.find((g) => g.spoon !== null), g = champ ?? own;
+    return { best: own?.drive.time ?? null, spoon: champ ? SPOONS[champ.spoon!] : null, time: champ ? CHAMPIONS[setup.track].drives[champ.spoon!][2] : 0, gap: g && !you.done ? gapTo(g.drive, you.run, race.time) : null };
   }
   /** Keeps a drive that is the best so far. Returns the old best time, if there was one. */
   keep(you: Car): { best: boolean; old: number | null } {
     const id = this.setup!.track, was = saved.records[id], lap = Math.min(...you.laps), best = !was || you.time < was.time;
-    if (best) save({ records: { ...saved.records, [id]: { time: you.time, lap: Math.min(lap, was?.lap ?? lap), racer: you.racer, path: this.path } } }); else if (lap < was.lap) { was.lap = lap; save(); }
+    if (best) save({ records: { ...saved.records, [id]: { time: you.time, lap: Math.min(lap, was?.lap ?? lap), racer: you.racer, path: this.diary.path, run: this.diary.run } } }); else if (lap < was.lap) { was.lap = lap; save(); }
     return { best, old: was?.time ?? null };
   }
   get top(): number { return PACES[this.setup?.pace ?? 'dash'].top; }

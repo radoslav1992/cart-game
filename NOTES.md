@@ -17,6 +17,8 @@ Three games were suggested as inspiration: Re-Volt, Crash Bandicoot's racing gam
 - **Steering help has three levels.** "Some" is where computers start: it only acts near the edge of the road. "Lots" is where phones start: the car follows the bends by itself, the player chooses where on the road to be, a drift always goes with the bend and pays out when the bend ends. "Off" leaves everything to the player.
 - **Phones can be steered in three ways:** sliding a thumb anywhere on the screen, two arrow buttons, or turning the phone like a wheel. The thumb is where everyone starts.
 - **Touch cars drive forward by themselves**, because two thumbs are already busy with steering, drifting and items.
+- **Teaspoon times come from real drives.** The champion of each track is driven by the same code as the rivals, alone, at three levels of effort. Copper suits a careful drive, silver takes drifts and gold takes a clean, quick run. A test drives them again and compares the times.
+- **The Crumb Cup keeps its four tracks**, so prizes already won still mean the same. All six are in the Grand Tour.
 - **Stroll is the first speed offered.** A beginner should finish in the middle of the field, and someone who drifts should win.
 
 ## How it works
@@ -25,17 +27,18 @@ Three games were suggested as inspiration: Re-Volt, Crash Bandicoot's racing gam
 - **Same seed, same race.** All chance in `src/sim/` comes from one seeded source, so a test that fails can be repeated.
 - **Rivals obey the same rules.** They use the same driving code as the player. Each has its own line through the bends, its own skill, and makes mistakes. Those far ahead ease off a little and those far behind push a little, which keeps races close.
 - **Picture quality adjusts itself.** There are four steps. On "Auto" the game drops one when frames take longer than 21 ms, and goes back if that did not help. The step that worked is remembered.
-- **Phones get rounder shapes with fewer facets**, no bumps in the grain and no camera finish. A busy view is 200 to 900 thousand triangles there.
-- **Ghosts** store ten positions a second, about 20 kB for a drive.
+- **Phones get rounder shapes with fewer facets**, no bumps in the grain and no camera finish. They also leave out small things far away. A busy view is 450 to 850 thousand triangles there, and a quarter fewer on the lowest picture quality, which also drops the shadows of the borders and the crowd.
+- **Ghosts** store ten positions a second, about 25 kB for a drive. A champion's drive is not stored: it is driven afresh when the race loads, which takes a few hundredths of a second.
+- **The crowd, butterflies, gulls and paper planes** are drawn as groups, one draw call for each kind. They are only decoration and never touch the race.
 
 ## Checked
 
-- 46 tests drive whole races on every track and speed: all cars finish, every rival can win, nobody gets stuck, bends are wide enough, drifts pay, falls cost crumbs, a run in a time trial is repeatable, and every track can be driven on a phone without touching the wheel.
-- A pretend thumb, slow and shaky, drives every track at two speeds. With the steering of version 1 it came last each time, with 31 to 49 bumps into the walls. Now it hits 10 at most and ends anywhere from first to last.
-- In a browser: every menu on a computer, a phone held upright and a phone held sideways, a whole cup to the prizes, a time trial with its ghost, pausing, settings, real touches and a gamepad.
+- 78 tests drive whole races on every track and speed: all cars finish, every rival can win, nobody gets stuck, bends are wide enough, drifts pay, falls cost crumbs, a run in a time trial is repeatable, each champion needs exactly the time shown, silver and gold are out of reach for someone who only holds on, and every track can be driven on a phone without touching the wheel.
+- A pretend thumb, slow and shaky, drives every track at two speeds. With the steering of version 1 it came last each time, with 31 to 49 bumps into the walls. Now it hits 10 at most and ends anywhere from first to last. That was measured on the first four tracks.
+- In a browser: every menu on a computer, a phone held upright and a phone held sideways, a whole Grand Tour to the prizes, a time trial with both pale cars, pausing, settings, real touches and a gamepad.
 
 It has not been tried on real phones yet, only on phone-sized windows. Speed on older phones is the main thing to look at.
 
 ## Ideas for later, not built
 
-Split screen for two, mirrored tracks, more tracks, online best times, and paint or hats for the cars.
+Split screen for two, mirrored tracks, an attic with a Christmas box, a bookshelf, shortcuts, online best times, and paint or hats for the cars.

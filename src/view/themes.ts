@@ -1,58 +1,12 @@
 import * as THREE from 'three';
 import type { Rand } from '../sim/math';
 import type { TrackId } from '../sim/tracks';
-import { BATH, BREAKFAST, buttonProp, duck, GARDEN, LAMP, machine, SEWING, toast, yarnBall, type Model } from './props';
-import { mottle, painted, speckle, wrapped } from './textures';
-import { CHINA, CHROME, CLOTH, CRUMB, GLOSS, MATTE, METAL, PAINT, SATIN, STONE, Toy, WOOD, type Finish } from './Toy';
-
-type Draw = (x: CanvasRenderingContext2D, rnd: () => number, w: number, h: number) => void;
-export interface Surface { map: () => THREE.CanvasTexture; rough: number; bump: number; tile: number; metal?: number; sheen?: number }
-export interface Theme {
-  /** The blurred room around the table, drawn small: x is all the way round, y from straight up to straight down. */
-  room: Draw;
-  sun: { color: number; power: number; from: [number, number, number] };
-  sky: [up: number, down: number, power: number];
-  env: number; exposure: number; fog: [color: number, near: number, far: number];
-  road: Surface; bridge: Surface; land: Surface & { size: number };
-  kerb: [number, number]; kerbFinish: Finish;
-  under: [color: number, finish: Finish];
-  /** Small things standing along the border, in turn. */
-  border: { gap: number; build: ((t: Toy, r: Rand) => void)[]; lift?: number };
-  /** Posts and rail along bridges that have them. */
-  post: (t: Toy) => void; rail: [color: number, finish: Finish, height: number];
-  pier: (t: Toy, h: number) => void;
-  ramp: [color: number, side: number, finish: Finish];
-  slick: { color: number; opacity: number; rough: number };
-  water?: { y: number; color: number; deep: number; clear: number };
-  /** Named places for big things: [model, x, z, turn]. The rest is scattered from `scatter`. */
-  place: [Model, number, number, number][];
-  scatter: [Model, number][];
-  obstacle: Record<string, (t: Toy) => void>;
-  grass?: boolean;
-  /** Light in the air: what drifts past. */
-  air: 'dust' | 'pollen' | 'bubble' | 'glow';
-  lamp?: { at: [number, number, number]; color: number; power: number };
-  extra?: (t: Toy, r: Rand) => void;
-  gate: [number, number];
-}
-
-const fill = (x: CanvasRenderingContext2D, c: string, a = 0, b = 0, w = 9999, h = 9999): void => { x.fillStyle = c; x.fillRect(a, b, w, h); };
-const planks = (a: string[], cols: number, line: string, along = true): Draw => (x, r, w, h) => {
-  const s = (along ? w : h) / cols;
-  for (let i = 0; i < cols; i++) {
-    x.save(); if (!along) { x.translate(0, h); x.rotate(-Math.PI / 2); }
-    const L = along ? h : w; fill(x, a[i % a.length], i * s, 0, s, L);
-    for (let k = 0; k < 46; k++) { x.strokeStyle = `rgba(60,28,8,${0.03 + r() * 0.1})`; x.lineWidth = 0.6 + r() * 2.4; const px = i * s + r() * s, bend = (r() - 0.5) * s * 0.25; x.beginPath(); x.moveTo(px, 0); x.bezierCurveTo(px + bend, L * 0.33, px - bend, L * 0.66, px, L); x.stroke(); }
-    if (r() < 0.6) { const kx = i * s + s * (0.3 + r() * 0.4), ky = L * (0.15 + r() * 0.7); for (let q = 6; q > 0; q--) { x.strokeStyle = `rgba(70,32,10,${0.1 + (6 - q) * 0.05})`; x.lineWidth = 1.6; x.beginPath(); x.ellipse(kx, ky, q * s * 0.03, q * s * 0.07, 0, 0, 7); x.stroke(); } }
-    fill(x, line, i * s, 0, Math.max(2, s * 0.018), L); fill(x, 'rgba(255,235,200,.22)', i * s + Math.max(2, s * 0.018), 0, 2, L);
-    x.restore();
-  }
-  speckle(x, w, h, 0.05, r);
-};
-/** Blobs of colour for a room seen out of focus. */
-const blobs = (x: CanvasRenderingContext2D, r: () => number, n: number, y: [number, number], size: [number, number], colors: string[]): void => { for (let i = 0; i < n; i++) { x.fillStyle = colors[Math.floor(r() * colors.length)]; const s = size[0] + r() * (size[1] - size[0]), px = r() * x.canvas.width, py = y[0] + r() * (y[1] - y[0]); wrapped(x, x.canvas.width, 9999, px, py, s, () => { x.beginPath(); x.ellipse(0, 0, s, s * (0.7 + r() * 0.8), 0, 0, 7); x.fill(); }); } };
-const grad = (x: CanvasRenderingContext2D, h: number, stops: [number, string][]): void => { const g = x.createLinearGradient(0, 0, 0, h); stops.forEach(([k, c]) => g.addColorStop(k, c)); x.fillStyle = g; x.fillRect(0, 0, x.canvas.width, h); };
-const glow = (x: CanvasRenderingContext2D, px: number, py: number, r: number, c: string, end = 'rgba(0,0,0,0)'): void => { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, c); g.addColorStop(1, end); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); };
+import { BEACH_THEME } from './beach';
+import { BATH, BREAKFAST, buttonProp, duck, GARDEN, SEWING, yarnBall } from './props';
+import { mottle, painted, wrapped } from './textures';
+import { blobs, fill, glow, grad, planks, type Theme } from './theme';
+import { CHROME, CLOTH, CRUMB, GLOSS, MATTE, METAL, PAINT, SATIN, STONE, type Toy, WOOD } from './Toy';
+import { WORKSHOP_THEME } from './workshop';
 
 const B = BREAKFAST, G = GARDEN, T = BATH, S = SEWING;
 export const THEMES: Record<TrackId, Theme> = {
@@ -85,7 +39,7 @@ export const THEMES: Record<TrackId, Theme> = {
     place: [[B.bowl, 14, -26, 0.4], [B.mugRed, -46, 2, 2.2], [B.rack, -98, -66, 0.5], [B.box, -30, -83, 0.12], [B.jug, 74, -20, 2.6], [B.jam, 66, 32, 0], [B.butter, 20, 34, 0.35], [B.mugBlue, 92, -62, -0.7], [B.croissant, -44, 48, 2.6], [B.spoon, -92, 8, 0.1], [B.fork, 120, -10, 0.2], [B.egg, 6, 14, 0], [B.box, 112, 74, -0.6]],
     scatter: [[B.berries, 10], [B.spill, 9], [B.sugar, 8], [B.egg, 3], [B.croissant, 2], [B.jam, 2], [B.mugRed, 1]],
     obstacle: { orange: (t) => { t.ball(3.1, 0xf08a24, { f: [0.42, 0, 0, 0] }, 40).ball(0.4, 0x5d9440, { p: [0, 3.0, 0], s: [1.2, 0.5, 1.2] }, 10).ball(0.5, 0xd97716, { p: [0, -3.02, 0], s: [1, 0.3, 1] }, 10); for (let i = 0; i < 240; i++) { const a = i * 2.39996, u = Math.acos(1 - (2 * (i + 0.5)) / 240); t.ball(0.09, 0xe07c18, { p: [Math.sin(a) * Math.sin(u) * 3.09, Math.cos(u) * 3.09, Math.cos(a) * Math.sin(u) * 3.09] }, 4); } } },
-    air: 'dust', gate: [0xc4303a, 0xfdf6e6],
+    air: 'dust', flyer: 'bee', gate: [0xc4303a, 0xfdf6e6],
   },
   garden: {
     room: (x, r, w, h) => {
@@ -114,14 +68,14 @@ export const THEMES: Record<TrackId, Theme> = {
     post: (t) => { t.cyl(0.2, 0.22, 2, 0x7a5a3a, { p: [0, 0.9, 0], f: WOOD }, 8); }, rail: [0xc9a878, CLOTH, 1.4],
     pier: (t, h) => { for (const s of [-1, 1]) t.cyl(0.55, 0.65, h, 0x7a5a3a, { p: [s * 3.6, h / 2, 0], f: WOOD }, 12); },
     ramp: [0x7fb04a, 0x4f7f38, SATIN], slick: { color: 0x5a3d22, opacity: 0.9, rough: 0.12 },
-    water: { y: -1.6, color: 0x4f8f86, deep: 0x1f4a44, clear: 0.78 },
+    water: { y: -1.6, color: 0x4f8f86, deep: 0x1f4a44, clear: 0.78, shape: 'pond' },
     place: [[G.potFlowers, -8, 42, 0], [G.can, -66, 44, 2.4], [G.gnome, -70, -8, 1.2], [G.potTipped, 86, 6, 1.9], [G.trowel, 38, 14, 1], [G.potFlowers, 62, 54, 1], [G.ball, -30, 20, 0], [G.gnome, 118, -86, -0.7], [G.can, 20, -86, 0.4], [G.potFlowers, 90, -90, 0], [G.potFlowers, -126, 60, 0], [G.potTipped, -128, -12, 1.2]],
     scatter: [[G.daisyWhite, 26], [G.daisyBlue, 16], [G.daisyPink, 14], [G.leaves, 26], [G.shroom, 12], [G.stone, 10], [G.strawberryPlant, 8]],
     obstacle: {
       apple: (t) => { t.turn([[0, -2.0], [0.9, -2.4], [1.9, -1.9], [2.65, -0.3], [2.6, 0.9], [1.7, 2.1], [0.8, 2.1], [0, 1.4]], 0xc9252b, { f: GLOSS }, 40).cyl(0.13, 0.18, 1.7, 0x5a3a20, { p: [0, 2.2, 0], r: [0.2, 0, 0.1], f: WOOD }, 8).ball(0.9, 0x5d9440, { p: [0.8, 2.7, 0], s: [1.2, 0.12, 0.6], r: [0, 0, 0.3] }, 12); for (let i = 0; i < 30; i++) t.ball(0.07, 0xf3b85a, { p: [Math.sin(i * 2.4) * 2.45, -1.2 + (i / 30) * 2.4, Math.cos(i * 2.4) * 2.45] }, 5); },
       sprinkler: (t) => { t.puck(2.4, 0.5, 0x2b625c, { p: [0, 0.25, 0], f: PAINT }, 26).cyl(0.5, 0.7, 2.6, 0xd9a94e, { p: [0, 1.7, 0], f: METAL }).cyl(0.35, 0.35, 5, 0xd9a94e, { p: [0, 3.1, 0], r: [Math.PI / 2, 0, 0], f: METAL }).ball(0.6, 0xd2382f, { p: [0, 3.2, 0], f: GLOSS }).pill(0.5, 9, 0x3f8f45, { p: [0, 0.5, -6], r: [Math.PI / 2, 0, 0], f: MATTE }); },
     },
-    grass: true, air: 'pollen', gate: [0x5d9440, 0xfdf6e6],
+    grass: { many: 1, hue: 0.25 }, air: 'pollen', flyer: 'butterfly', gate: [0x5d9440, 0xfdf6e6],
   },
   bath: {
     room: (x, r, w, h) => {
@@ -144,7 +98,7 @@ export const THEMES: Record<TrackId, Theme> = {
     post: (t) => { t.cyl(0.17, 0.17, 1.9, 0xdfe4e6, { p: [0, 0.9, 0], f: CHROME }, 10).ball(0.27, 0xdfe4e6, { p: [0, 1.9, 0], f: CHROME }, 12); }, rail: [0xdfe4e6, CHROME, 1.5],
     pier: (t, h) => { t.box(3.4, h, 1.4, 0xc08a52, { p: [0, h / 2, 0], f: WOOD }, 0.2); },
     ramp: [0xf3c546, 0xd9a52e, CRUMB], slick: { color: 0xf6b9d4, opacity: 0.8, rough: 0.05 },
-    water: { y: -1.2, color: 0x25b0c4, deep: 0x0b6e86, clear: 0.8 },
+    water: { y: -1.2, color: 0x25b0c4, deep: 0x0b6e86, clear: 0.8, shape: 'tub' },
     place: [[T.duck, 40, 34, 2.4], [T.boat, -40, 40, 1], [T.sponge, 62, -26, 0.4], [T.shampoo, -84, -8, 0.3], [T.gel, -56, -14, -0.5], [T.tap, -128, -96, 0.9], [T.duckBlue, 14, -36, -0.6], [T.soap, 0, 26, 0.7], [T.duck, 104, -92, -0.4], [T.oil, -30, -98, 0.2], [T.brush, 22, 50, 1.4], [T.boat, 78, -92, 1.7], [T.shampoo, -132, 60, 1.1]],
     scatter: [[T.foam, 34], [T.duckBlue, 4], [T.soap, 4], [T.duck, 3], [T.sponge, 3]],
     obstacle: { duck: (t) => duck(t, 2.5, [0, -2.8, 0]), drop: (t) => { t.turn([[0, 0], [1.2, 0.25], [2.0, 1.2], [2.1, 2.2], [1.6, 3.5], [0.7, 5], [0, 6.2]], 0x7fd3e6, { f: [0.05, 0.1, 0.12, 0] }, 28).ball(0.4, 0xffffff, { p: [0.8, 2.9, 1.5], s: [0.6, 1, 0.4], f: GLOSS }, 8); } },
@@ -185,8 +139,7 @@ export const THEMES: Record<TrackId, Theme> = {
     place: [[S.reels, 34, 40, 0], [S.cushion, -42, -24, 0], [S.scissors, 98, -20, 0.6], [S.yarn, -96, -40, 0.4], [S.jar, 62, -62, 0], [S.cloth, -58, 72, 0.2], [S.reelTall, -34, -44, 0], [S.thimble, 46, -12, 0], [S.reels, 104, 0, 0], [S.cloth, 14, -34, 1.2], [S.cushion, 146, 20, 0], [S.yarn, -136, 70, 0], [S.cloth, 66, -104, 0.7], [S.jar, -140, -80, 0]],
     scatter: [[S.pins, 14], [S.buttons, 16], [S.thimble, 6], [S.reelTall, 6], [S.reelDown, 7], [S.yarnRed, 5], [S.reels, 3]],
     obstacle: { needle: (t) => { t.cyl(0.34, 0.12, 9, 0xe4e7ea, { p: [0, 4.5, 0], f: METAL }, 14).cyl(1.5, 1.5, 7, 0xaeb5ba, { p: [0, 11.5, 0], f: METAL }, 24).box(4.2, 0.5, 4.2, 0xd5d9dc, { p: [0, 0.5, 0], f: METAL }, 0.2).cyl(0.3, 0.3, 8, 0xd5d9dc, { p: [1.4, 4.5, 0], f: METAL }, 10); }, spool: (t) => { t.cyl(1.9, 1.9, 5, 0x3f9fc6, { r: [0, 0, 0], f: CLOTH }, 28).puck(2.6, 0.8, 0xe2b679, { p: [0, 2.7, 0], f: WOOD }, 30).puck(2.6, 0.8, 0xe2b679, { p: [0, -2.7, 0], f: WOOD }, 30); }, yarn: (t) => yarnBall(t, 2.6, 0xf08a3c, [0, 0, 0]) },
-    air: 'glow', lamp: { at: [-36, 58, 24], color: 0xffb867, power: 2600 }, gate: [0x3b4a86, 0xf3c93f],
-    extra: () => undefined,
+    air: 'glow', flyer: 'moth', lamp: { at: [-36, 58, 24], color: 0xffb867, power: 2600 }, gate: [0x3b4a86, 0xf3c93f],
   },
+  beach: BEACH_THEME, workshop: WORKSHOP_THEME,
 };
-export { LAMP, machine, toast, CHINA };

@@ -6,10 +6,10 @@ type V3 = [number, number, number];
 const X: V3 = [0, 0, Math.PI / 2], TAU = Math.PI * 2;
 export type Prop = (t: Toy, r: Rand) => void;
 /** A thing for the scenery: how to build it, and how much room it needs. */
-export interface Model { r: number; build: Prop }
+export interface Model { r: number; build: Prop; /** Steam rises from this height. */ hot?: number }
 
 const china = (t: Toy, outline: [number, number][], color: number, seg = 48): Toy => t.turn(outline, color, { f: CHINA }, seg);
-const mug = (color: number, band: number, drink: number): Model => ({ r: 11, build: (t) => {
+const mug = (color: number, band: number, drink: number): Model => ({ r: 11, hot: 14, build: (t) => {
   china(t, [[0, 0], [7.4, 0], [8, 0.6], [8, 15.4], [7.6, 15.9], [7.1, 15.4], [7.1, 12.4], [0, 12.4]], color).turn([[8.02, 4], [8.08, 4], [8.08, 7.2], [8.02, 7.2]], band, { f: CHINA }, 48).turn([[8.02, 8], [8.08, 8], [8.08, 8.7], [8.02, 8.7]], band, { f: CHINA }, 48);
   t.add(new THREE.TorusGeometry(4, 1.05, 14, 28, Math.PI), color, { p: [7.6, 8, 0], r: [0, 0, -Math.PI / 2], s: [1.15, 0.95, 1], f: CHINA }).puck(7.05, 0.2, drink, { p: [0, 13.2, 0], f: GLOSS }, 40);
 } });
@@ -28,7 +28,7 @@ const strawberry = (t: Toy, [x, y, z]: V3, k: number, r: Rand): void => {
   t.join(g, [x, y + 0.72 * k, z], [1.7, r.in(0, TAU), 0.3], 'YXZ');
 };
 const hoop = (t: Toy, p: V3, k: number, color: number, r: V3 = [Math.PI / 2, 0, 0]): void => { t.ring(k, k * 0.46, color, { p, r, f: CRUMB }, 18); };
-const spoon = (t: Toy, L: number, color = 0xd5d9dc, f: Finish = METAL): void => { t.ball(3, color, { p: [0, 0.55, L * 0.42], s: [0.78, 0.17, 1.2], f }, 26).box(0.9, 0.42, L * 0.72, color, { p: [0, 0.6, -L * 0.08], f }, 0.18).box(1.6, 0.4, L * 0.2, color, { p: [0, 0.6, -L * 0.42], f }, 0.2); };
+export const spoon = (t: Toy, L: number, color = 0xd5d9dc, f: Finish = METAL): void => { t.ball(3, color, { p: [0, 0.55, L * 0.42], s: [0.78, 0.17, 1.2], f }, 26).box(0.9, 0.42, L * 0.72, color, { p: [0, 0.6, -L * 0.08], f }, 0.18).box(1.6, 0.4, L * 0.2, color, { p: [0, 0.6, -L * 0.42], f }, 0.2); };
 const fork = (t: Toy, L: number): void => { const c = 0xd5d9dc; t.box(3, 0.42, 3, c, { p: [0, 0.6, L * 0.3], f: METAL }, 0.2); for (const x of [-1.2, -0.4, 0.4, 1.2]) t.box(0.36, 0.36, 4.6, c, { p: [x, 0.62, L * 0.43], f: METAL }, 0.15); t.box(0.9, 0.42, L * 0.62, c, { p: [0, 0.6, -0.5], f: METAL }, 0.18).box(1.7, 0.42, L * 0.2, c, { p: [0, 0.6, -L * 0.4], f: METAL }, 0.2); };
 
 export const BREAKFAST = {
@@ -73,7 +73,7 @@ const petals = (t: Toy, [x, y, z]: V3, k: number, n: number, color: number, eye:
   const g = new Toy(); for (let i = 0; i < n; i++) { const a = (i / n) * TAU; g.ball(k, color, { p: [Math.sin(a) * k * 1.05, 0.1, Math.cos(a) * k * 1.05], s: [0.36, 0.09, 0.92], r: [0.16, a, 0], f: THIN }, 7); }
   g.ball(k * 0.42, eye, { p: [0, 0.12 * k, 0], s: [1, 0.55, 1], f: CRUMB }, 14); t.join(g, [x, y, z], [tip, turn, 0], 'YXZ');
 };
-const leaf = (t: Toy, p: V3, L: number, w: number, color: number, r: V3): void => { const o: [number, number][] = [[0, 0], [w * 0.7, L * 0.22], [w, L * 0.48], [w * 0.62, L * 0.78], [0, L], [-w * 0.62, L * 0.78], [-w, L * 0.48], [-w * 0.7, L * 0.22]]; const g = new Toy(); g.plate(o, 0.06, color, { r: [Math.PI / 2, 0, 0], f: THIN }, 0.05).box(0.12, 0.12, L * 0.94, 0xb9c96a, { p: [0, 0.07, L / 2] }); t.join(g, p, r, 'YXZ'); };
+export const leaf = (t: Toy, p: V3, L: number, w: number, color: number, r: V3): void => { const o: [number, number][] = [[0, 0], [w * 0.7, L * 0.22], [w, L * 0.48], [w * 0.62, L * 0.78], [0, L], [-w * 0.62, L * 0.78], [-w, L * 0.48], [-w * 0.7, L * 0.22]]; const g = new Toy(); g.plate(o, 0.06, color, { r: [Math.PI / 2, 0, 0], f: THIN }, 0.05).box(0.12, 0.12, L * 0.94, 0xb9c96a, { p: [0, 0.07, L / 2] }); t.join(g, p, r, 'YXZ'); };
 const daisy = (color: number, h: number, n = 14): Model => ({ r: 3, build: (t, r) => { for (let i = 0; i < 3; i++) { const x = r.in(-2.2, 2.2), z = r.in(-2.2, 2.2), y = h * r.in(0.6, 1), lean = r.in(-0.12, 0.12); t.cyl(0.13, 0.2, y, 0x5d9440, { p: [x + lean * y * 0.5, y / 2, z], r: [0, 0, -lean], f: SATIN }, 7); petals(t, [x + lean * y, y, z], r.in(1.5, 2.1), n, color, 0xf0b92e, r.in(0.15, 0.7), r.in(0, TAU)); leaf(t, [x, 0.4, z], 3.2, 0.7, 0x5d9440, [-0.9, r.in(0, TAU), 0]); } } });
 const pot = (t: Toy, k: number): void => { t.turn([[0, 0], [5 * k, 0], [5.3 * k, 0.4 * k], [6.9 * k, 9 * k], [7.8 * k, 9 * k], [7.9 * k, 11.8 * k], [7.3 * k, 12 * k], [6.7 * k, 11.4 * k], [6.6 * k, 10.4 * k], [0, 10.4 * k]], 0xc9693f, { f: STONE, g: 3 }, 44).puck(6.6 * k, 0.4, 0x4a3122, { p: [0, 10.5 * k, 0], f: STONE }, 30); };
 export const GARDEN = {
@@ -95,7 +95,7 @@ export const duck = (t: Toy, k: number, p: V3 = [0, 0, 0], color = 0xf7cd2e): vo
   for (const s of [-1, 1]) g.ball(0.5, color, { p: [s * 0.86, 0.85, -0.1], s: [0.3, 0.6, 1], r: [0.2, 0, 0], f: GLOSS }, 14).ball(0.12, 0x1b1512, { p: [s * 0.32, 1.95, 0.98], f: GLOSS }, 10).ball(0.04, 0xffffff, { p: [s * 0.32 + 0.03, 2.0, 1.08], f: GLOSS }, 6);
   g.size(k); t.join(g, p, [0, 0, 0]);
 };
-const bottle = (color: number, lid: number, label: number): Model => ({ r: 7, build: (t) => { t.box(10, 20, 6.4, color, { p: [0, 10, 0], f: GLOSS }, 1.8).box(6.6, 9.4, 6.6, label, { p: [0, 9.4, 0], f: SATIN }, 0.3).cyl(2, 2, 2, lid, { p: [0, 20.8, 0], f: GLOSS }, 24).cyl(2.5, 2.5, 3.4, lid, { p: [0, 23, 0], f: GLOSS }, 28).ball(1.6, color, { p: [0, 11.4, 3.3], s: [1, 1, 0.16], f: GLOSS }, 16).box(4, 0.5, 6.7, color, { p: [0, 7.4, 0] }, 0.1); } });
+export const bottle = (color: number, lid: number, label: number): Model => ({ r: 7, build: (t) => { t.box(10, 20, 6.4, color, { p: [0, 10, 0], f: GLOSS }, 1.8).box(6.6, 9.4, 6.6, label, { p: [0, 9.4, 0], f: SATIN }, 0.3).cyl(2, 2, 2, lid, { p: [0, 20.8, 0], f: GLOSS }, 24).cyl(2.5, 2.5, 3.4, lid, { p: [0, 23, 0], f: GLOSS }, 28).ball(1.6, color, { p: [0, 11.4, 3.3], s: [1, 1, 0.16], f: GLOSS }, 16).box(4, 0.5, 6.7, color, { p: [0, 7.4, 0] }, 0.1); } });
 export const BATH = {
   duck: { r: 8, build: (t) => duck(t, 5.6) }, duckBlue: { r: 6, build: (t) => duck(t, 4, [0, 0, 0], 0x62b8d8) },
   shampoo: bottle(0xe86f9c, 0xfdf6ee, 0xfdf6ee), gel: bottle(0x3fae9f, 0xf4d35e, 0xf6fbf4), oil: bottle(0x8d6fd0, 0xfdf6ee, 0xf4d35e),

@@ -33,6 +33,7 @@ export function think(race: Race, car: Car, dt: number): void {
     for (const b of race.boxes) { const d = ((b.s - s + track.length * 1.5) % track.length) - track.length / 2; if (b.off <= 0 && d > 4 && d < 26 && Math.abs(b.lat - want) < best) { best = Math.abs(b.lat - want); want = b.lat; } }
   }
   for (const [at, l] of track.def.pads ?? []) { const d = ((track.at(at) - s + track.length * 1.5) % track.length) - track.length / 2; if (d > 3 && d < 30 && Math.abs(l - want) < 5) want = l; }
+  for (const b of track.def.belts ?? []) if (b.speed > 0 && Math.max(track.within(s, b.at), track.within(s + 26, b.at)) >= 0) want = clamp(want, b.lat[0] + 1.3, b.lat[1] - 1.3);
   for (const h of race.obstacles) if (h.def.kind !== 'spray') { if (h.def.kind === 'stomp') dodge(h.s, h.lat, h.def.r, 30); else dodge(h.s, h.lat, h.def.r + 0.6, 30); }
   for (const t of race.things) if (t.kind === 'jam') dodge(t.spot.s, t.spot.lat, t.r, 12 + skill * 10);
   for (const o of race.cars) if (o !== car && o.speed < v - 3) dodge(o.spot.s, o.spot.lat, 1, 12);

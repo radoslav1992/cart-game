@@ -3,7 +3,7 @@ import type { Place, TrackDef } from './track';
 const P = (x: number, z: number, more: Partial<Place> = {}): Place => ({ x, z, ...more });
 const hills = (x: number, z: number, a: number, k: number): number => a * (Math.sin(x * k + 1.3) * Math.cos(z * k * 1.17 + 0.4) + 0.5 * Math.sin(x * k * 2.1 + z * k * 1.3));
 
-export type TrackId = 'breakfast' | 'garden' | 'bath' | 'sewing';
+export type TrackId = 'breakfast' | 'garden' | 'bath' | 'sewing' | 'beach' | 'workshop';
 export const TRACKS: Record<TrackId, TrackDef & { blurb: string }> = {
   breakfast: {
     id: 'breakfast', name: 'Breakfast Table', blurb: 'Wide and friendly. Jump off the toast and mind the orange.', laps: 4, w: 7.4, side: 3.4,
@@ -70,5 +70,46 @@ export const TRACKS: Record<TrackId, TrackDef & { blurb: string }> = {
     crumbs: [[3.1, 4.4, -3.8, -3.8], [6.7, 7.8, 0, 0], [9.2, 10, 4, 0], [13.2, 14.6, 0, 3], [17.2, 18.3, -4, -4], [21.2, 21.9, -4, 0], [24.1, 25.2, 4, 4], [28.2, 29.3, 4, 4], [32.1, 33.1, -3.5, -3.5], [37.6, 38.8, -4, -4]],
     land: { x: 320, z: 280, height: (x, z) => hills(x, z, 1.6, 0.04) + 0.6 }, drop: 7,
   },
+  beach: {
+    id: 'beach', name: 'Picnic Beach', blurb: 'Over the sandcastle wall, along the tide line and out on the jetty.', w: 7, side: 3.4,
+    places: [
+      P(4, 80), P(50, 84), P(92, 78, { y: 1 }), P(122, 54, { y: 2 }), P(124, 20, { y: 2 }), P(98, 2, { y: 3 }), P(66, 8, { y: 5 }), P(34, 14, { y: 8, w: 6.2 }), P(2, 10, { y: 9, w: 6.2 }), P(-28, 4, { y: 9, w: 6.2 }),
+      P(-76, 6, { y: 5 }), P(-100, 12, { y: 3 }), P(-126, -2, { y: 2 }), P(-132, -36, { y: 1 }), P(-108, -64, { y: 0.4 }), P(-70, -70, { y: 0.2 }), P(-30, -68, { y: 0.2 }), P(8, -76, { y: 1.4 }), P(38, -98, { y: 3, w: 5.8 }), P(76, -108, { y: 3.4, w: 5.8 }),
+      P(114, -98, { y: 3, w: 5.8 }), P(134, -68, { y: 2 }), P(120, -40, { y: 2 }), P(84, -36, { y: 4 }), P(46, -40, { y: 2 }), P(10, -30, { y: 3 }), P(-26, -36, { y: 1 }), P(-46, -14), P(-46, 20, { y: -0.4 }), P(-60, 50, { y: 1 }), P(-52, 78, { y: 1 }), P(-26, 84),
+    ],
+    bridges: [{ at: [6.6, 9.95] }, { at: [17.5, 19.0], open: true }, { at: [19.0, 20.7] }], gaps: [[9.21, 9.55], [18.45, 18.7]],
+    ramps: [{ at: [8.94, 9.21], height: 1.6, look: 'sand' }, { at: [18.2, 18.45], height: 1.7, look: 'driftwood' }, { at: [24.3, 24.6], height: 2.1, lat: [-7, 0.5], look: 'sand' }],
+    slicks: [{ at: [15.0, 16.4], lat: [-7, 7], kind: 'milk' }],
+    hazards: [{ kind: 'roll', at: 3.5, reach: 11, r: 3.2, every: 5.4, look: 'beachball' }, { kind: 'roll', at: 26.4, reach: 9, r: 2.4, every: 4.4, look: 'crab' }, { kind: 'spray', at: [14.9, 16.5], from: -1, every: 6.4, look: 'wave' }],
+    pads: [[0.9, 0], [6.4, 0], [17.75, 0], [23.5, 3], [28.9, -2]],
+    boxes: [1.9, 5.2, 11.3, 17.0, 22.2, 28.4],
+    crumbs: [[2.5, 3.2, 4, 4], [7, 8.6, 0, 0], [10.6, 11, -3, -3], [12.4, 13.3, 4, 4], [15.1, 16.3, 4, 4], [19, 20, 0, 3], [25, 26, -4, 0], [29.3, 30.4, 4, 4]],
+    land: { x: 320, z: 264, height: (x, z) => { const shore = -86 + 7 * Math.sin(x * 0.03 + 1); return hills(x, z, 1.5, 0.035) + 1.3 + (z > 40 && x < -40 ? 1 : 0) - (z < shore + 22 ? Math.min(9, (shore + 22 - z) * 0.2) : 0); } },
+    drop: 6,
+  },
+  workshop: {
+    id: 'workshop', name: 'Workshop Bench', blurb: 'Hammers, a glue spill and sanding belts that pull both ways.', w: 6.8, side: 3,
+    places: [
+      P(40, 92), P(-8, 94), P(-60, 92), P(-106, 80, { y: 1 }), P(-134, 48, { y: 3 }), P(-120, 12, { y: 6 }), P(-84, 0, { y: 9, w: 6 }), P(-44, 8, { y: 10, w: 6 }), P(-4, 12, { y: 10, w: 6 }), P(36, 6, { y: 8, w: 6 }),
+      P(68, -14, { y: 4 }), P(64, -46, { y: 2 }), P(30, -58, { y: 1 }), P(2, -36), P(-12, 6, { y: -0.4 }), P(-30, 40), P(-64, 50, { y: 0.5 }), P(-88, 28), P(-86, -8, { y: -0.4 }), P(-100, -40),
+      P(-134, -60, { y: 1 }), P(-128, -96, { y: 1 }), P(-88, -108), P(-46, -98), P(-4, -98), P(40, -102), P(86, -104, { y: 1 }), P(124, -88, { y: 3 }), P(132, -54, { y: 4 }), P(108, -24, { y: 4 }),
+      P(106, 12, { y: 2 }), P(134, 40, { y: 1 }), P(126, 78), P(88, 92),
+    ],
+    bridges: [{ at: [5.25, 6.6] }, { at: [6.6, 9.0], open: true }, { at: [9.0, 9.6] }], gaps: [[7.55, 7.85]],
+    ramps: [{ at: [7.27, 7.55], height: 1.8, look: 'wedge' }, { at: [22.5, 22.75], height: 1.9, lat: [-6.8, 0.4], look: 'wedge' }, { at: [28.4, 28.65], height: 2, look: 'wedge' }],
+    slicks: [{ at: [11.5, 12.2], lat: [-6.8, 0.6], kind: 'honey' }, { at: [31.3, 31.9], lat: [-0.5, 6.8], kind: 'soap' }],
+    belts: [{ at: [23.1, 25.7], lat: [-5.8, -0.6], speed: -9 }, { at: [23.1, 25.7], lat: [0.6, 5.8], speed: 9 }],
+    hazards: [{ kind: 'stomp', at: 15.5, lat: 2.8, r: 2.4, every: 3.1, look: 'hammer' }, { kind: 'stomp', at: 16.15, lat: -2.8, r: 2.4, every: 3.8, look: 'hammer' }, { kind: 'roll', at: 4.3, reach: 10, r: 2.7, every: 4.8, look: 'tin' }, { kind: 'spray', at: [29.5, 30.6], from: -1, every: 5.6, look: 'fan' }],
+    pads: [[1.0, 0], [6.85, 0], [10.2, 0], [27.6, 0], [32.8, 0]],
+    boxes: [2.4, 9.9, 13.2, 17.4, 21.6, 26.4, 31.0],
+    crumbs: [[3.1, 4, 4, 4], [5.5, 6.4, 0, 0], [8.1, 9, 0, 0], [10.6, 11.4, 4, 4], [14, 14.9, 0, -3], [18.4, 19.4, -4, -4], [23.4, 25.4, 3.2, 3.2], [29.7, 30.5, -4, -4]],
+    land: { x: 324, z: 268, height: () => 0 }, drop: 7,
+  },
 };
 export const TRACK_IDS = Object.keys(TRACKS) as TrackId[];
+
+export type CupId = 'crumb' | 'grand';
+export const CUPS: Record<CupId, { name: string; blurb: string; tracks: TrackId[] }> = {
+  crumb: { name: 'Crumb Cup', blurb: 'Four tracks round the house', tracks: TRACK_IDS.slice(0, 4) },
+  grand: { name: 'Grand Tour', blurb: 'All six, for the big prize', tracks: TRACK_IDS },
+};
