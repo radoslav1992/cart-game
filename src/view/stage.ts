@@ -189,7 +189,7 @@ export class Stage {
   private air(dt: number, camera: THREE.Camera): void {
     if ((this.airTick -= dt) > 0) return;
     this.airTick = 0.07;
-    for (const [sx, sy, sz] of this.world.steam) if (Math.random() < 0.4 && Math.hypot(sx - camera.position.x, sz - camera.position.z) < 130) this.specks.add({ x: sx + (Math.random() - 0.5) * 7, y: sy, z: sz + (Math.random() - 0.5) * 7, vx: (Math.random() - 0.5) * 0.8, vy: 2.6 + Math.random() * 1.4, vz: (Math.random() - 0.5) * 0.8, size: 2.6, grow: 2.6, life: 3, color: 0xfffaf0, alpha: 0.2, kind: PUFF });
+    for (const [sx, sy, sz] of this.world.steam) if (Math.hypot(sx - camera.position.x, sz - camera.position.z) < 130) this.specks.add({ x: sx + (Math.random() - 0.5) * 6, y: sy, z: sz + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 0.9, vy: 4 + Math.random() * 2, vz: (Math.random() - 0.5) * 0.9, size: 2.4, grow: 2, life: 3.2, color: 0xffffff, alpha: 0.6, kind: PUFF });
     const { air } = this.world.theme, p = camera.position, d = new THREE.Vector3(); camera.getWorldDirection(d);
     const x = p.x + d.x * 22 + (Math.random() - 0.5) * 44, z = p.z + d.z * 22 + (Math.random() - 0.5) * 44, y = this.world.track.landAt(x, z) + 1 + Math.random() * 12, v = (): number => (Math.random() - 0.5) * 1.2;
     if (air === 'dust') this.specks.add({ x, y, z, vx: v(), vy: 0.2, vz: v(), size: 0.09, life: 4, color: 0xfff0c8, kind: GLOW, alpha: 0.8, bright: 0.8 });
