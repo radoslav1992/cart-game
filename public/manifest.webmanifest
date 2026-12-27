@@ -1,0 +1,11 @@
+{
+  "name": "Crumb Rally",
+  "short_name": "Crumb Rally",
+  "description": "Toy car racing, from breakfast to bedtime.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "background_color": "#2c1408",
+  "theme_color": "#2c1408",
+  "categories": ["games"],
+  "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}

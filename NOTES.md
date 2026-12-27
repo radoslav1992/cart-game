@@ -1,0 +1,39 @@
+# Notes
+
+## Where the idea comes from
+
+Three games were suggested as inspiration: Re-Volt, Crash Bandicoot's racing game and Mario Kart.
+
+- **The world is closest to Re-Volt.** Being tiny in an ordinary room is easy to understand in one picture, and it gives every track a real reason to look different.
+- **The driving is closest to Crash Team Racing.** Drifts that pay out boosts keep a player busy on every bend.
+- **Items follow the kart racing tradition**, but each is a new thing from the kitchen or the nursery. No names, characters, shapes or tunes from those games are used, and none should be added.
+
+## Choices made without asking
+
+- **Name.** "Crumb Rally" came up free in a search for games in December 2026. It has not been checked against trademark registers.
+- **No server.** Results live in the player's browser. This keeps the first version free to run, with no personal data. Online leaderboards or accounts would need a database.
+- **No shop.** Nothing is sold in the game yet.
+- **Everything is made by code**, apart from the two fonts, which are free to use. There are no bought models, pictures, sounds or music.
+- **Steering help is on by default.** It only acts near the edge of the road and never drives for the player. It can be switched off in the settings.
+- **Touch cars drive forward by themselves**, because two thumbs are already busy with steering, drifting and items.
+- **Stroll is the first speed offered.** A beginner should finish in the middle of the field, and someone who drifts should win.
+
+## How it works
+
+- **Fixed steps.** The race moves in steps of 1/60 second whatever the screen does, so the car drives the same on every device. Drawing blends between two steps.
+- **Same seed, same race.** All chance in `src/sim/` comes from one seeded source, so a test that fails can be repeated.
+- **Rivals obey the same rules.** They use the same driving code as the player. Each has its own line through the bends, its own skill, and makes mistakes. Those far ahead ease off a little and those far behind push a little, which keeps races close.
+- **Picture quality adjusts itself.** There are four steps. On "Auto" the game drops one when frames take longer than 21 ms, and goes back if that did not help. The step that worked is remembered.
+- **Phones get rounder shapes with fewer facets**, no bumps in the grain and no camera finish. A busy view is 200 to 900 thousand triangles there.
+- **Ghosts** store ten positions a second, about 20 kB for a drive.
+
+## Checked
+
+- 40 tests drive whole races on every track and speed: all cars finish, every rival can win, nobody gets stuck, bends are wide enough, drifts pay, falls cost crumbs, a run in a time trial is repeatable.
+- In a browser: every menu on a computer, a phone held upright and a phone held sideways, a whole cup to the prizes, a time trial with its ghost, pausing, settings, real touches and a gamepad.
+
+It has not been tried on real phones yet, only on phone-sized windows. Speed on older phones is the main thing to look at.
+
+## Ideas for later, not built
+
+Split screen for two, mirrored tracks, more tracks, online best times, and paint or hats for the cars.
