@@ -52,6 +52,28 @@ describe('driving', () => {
     const wide = (help: number): number => { const { r, you } = straight(help); let out = 0; step(r, 14, () => { you.input.gas = true; if (Math.abs(you.spot.lat) > r.track.w[you.spot.i]) out++; }); return out; };
     expect(wide(0.85)).toBeLessThan(wide(0) * 0.5);
   });
+  describe('following the road, as on phones', () => {
+    const drive = (id: keyof typeof built, each: (you: Car, t: number) => void, seconds = 40): { r: Race; you: Car; off: number } => {
+      const r = new Race({ track: built[id], pace: 'dash', you: 'pim', rivals: 0, seed: 3 }), you = r.you!; Object.assign(you, { help: 0.85, lane: 1 }); let off = 0;
+      step(r, seconds, () => { you.input.gas = r.time > -0.2; each(you, r.time); if (Math.abs(you.spot.lat) > r.track.w[you.spot.i]) off++; }); return { r, you, off: off / 60 };
+    };
+    it.each(Object.keys(built) as (keyof typeof built)[])('%s can be driven without touching the wheel', (id) => {
+      const { you, off } = drive(id, () => {}); expect(you.run).toBeGreaterThan(600); expect(off).toBeLessThan(4);
+    });
+    it('the wheel moves the car across the road and lets it stay there', () => {
+      const mean = (steer: number): number => { let sum = 0, n = 0; drive('breakfast', (you, t) => { you.input.steer = t > 3 ? steer : 0; if (t > 5) { sum += you.spot.lat; n++; } }, 16); return sum / n; };
+      expect(mean(0.6)).toBeGreaterThan(mean(0) + 1.2); expect(mean(-0.6)).toBeLessThan(mean(0) - 1.2);
+    });
+    it('a drift goes the way of the bend, whatever the thumb does, and ends with it', () => {
+      let wrong = 0, drifted = 0, ends = 0, was = 0;
+      drive('garden', (you, t) => {
+        Object.assign(you.input, { drift: t > 2 && Math.floor(t * 0.5) % 2 === 1, steer: Math.sin(t * 7) * 0.4 });
+        const j = (you.spot.i + 12) % built.garden.n; if (you.drift) { drifted++; if (built.garden.turn[j] * you.drift < -0.02) wrong++; }
+        if (was && !you.drift && you.input.drift) ends++; was = you.drift;
+      }, 60);
+      expect(drifted).toBeGreaterThan(120); expect(wrong).toBeLessThan(drifted * 0.12); expect(ends).toBeGreaterThan(0);
+    });
+  });
   it('a car that misses the jump comes back past the gap', () => {
     const r = new Race({ track: built.bath, pace: 'dash', you: 'pim', rivals: 0, seed: 1 }), you = r.you!, at = r.track.at(6.6); r.time = 1; place(you, r, at, 0, 3); you.y -= 1; you.grounded = false; you.crumbs = 8;
     step(r, 5); expect(kinds(r)).toEqual(expect.arrayContaining(['lost', 'back'])); expect(you.lost).toBe(0); expect(you.spot.s).toBeGreaterThan(r.track.at(6.78) - 1); expect(you.crumbs).toBe(5); expect(you.y).toBeGreaterThan(r.track.y[you.spot.i] - 1);

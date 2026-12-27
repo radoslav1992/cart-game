@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { rng } from '../sim/math';
-import type { Race } from '../sim/race';
+import { clamp, rng } from '../sim/math';
+import type { Obstacle, Race } from '../sim/race';
 import type { Track } from '../sim/track';
 import type { TrackId } from '../sim/tracks';
 import { PHONE } from './device';
+import { Crowd, Flock } from './life';
 import { patch, runs, sweep, type Runs } from './ribbon';
-import { LAMP, machine, THEMES, type Surface, type Theme } from './themes';
+import { LAMP, machine } from './props';
+import type { Surface, Theme } from './theme';
+import { THEMES } from './themes';
 import { CLOTH, CRUMB, GLOSS, MATTE, METAL, PAINT, SATIN, Toy, toyMesh, vinyl, WOOD, type Finish } from './Toy';
 import { painted, waveTexture } from './textures';
 
@@ -34,8 +37,14 @@ export class World {
   readonly sun: THREE.DirectionalLight;
   private clock = { value: 0 };
   private sweets: THREE.InstancedMesh | null = null; private crumbs: THREE.InstancedMesh | null = null;
-  private obstacles: THREE.Object3D[] = [];
+  /** One for each moving danger: puts it where the race says it is. */
+  private obstacles: ((o: Obstacle, time: number) => void)[] = [];
   private garbage: (() => void)[] = [];
+  private crowd!: Crowd; private flock: Flock | null = null; private last = 0;
+  /** Phones leave out small things far away, a few pixels each. */
+  private small: THREE.Mesh[] = []; private row: THREE.Object3D[] = []; private sight = 105;
+  /** Where something hot stands and steams. */
+  readonly steam: [number, number, number][] = [];
   /** How big each shadow map cell is, to move the light in whole cells and keep edges still. */
   private readonly reach = PHONE ? 34 : 46;
 
@@ -53,8 +62,10 @@ export class World {
     scene.add(sun, sun.target, new THREE.HemisphereLight(theme.sky[0], theme.sky[1], theme.sky[2]));
 
     this.land(); this.road(); this.edges(rand); this.bridges(); this.ramps(); this.extras(); this.scenery(rand, id);
-    if (theme.grass) this.grass(rand);
-    if (theme.water) this.water();
+    if (theme.flyer) this.flock = new Flock(scene, track, theme.flyer, rand, this.clock);
+    if (theme.wall) this.wall(theme.wall, rand);
+    if (theme.grass) this.grass(rand, theme.grass);
+    if (theme.water) this.water(theme.water);
     this.gate();
   }
 
@@ -73,7 +84,14 @@ export class World {
       if (a + 1 < nx && b + 1 < nz) index.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(index); g.computeVertexNormals();
-    this.add(g, material(theme.land));
+    const ground = material(theme.land); this.add(g, ground);
+    if (theme.beyond) {
+      // The ground goes on past the edge of the land, in rings that reach further and further out.
+      const rim: [number, number, number][] = [], far = [0, 0.05, 0.14, 0.3, 0.6, 1.1, 2], p: number[] = [], t: number[] = [], q: number[] = [], at = (a: number, b: number): void => { rim.push([a * 2.5 - LX / 2, b * 2.5 - LZ / 2, land[b * nx + a]]); };
+      for (let a = 0; a < nx - 1; a += 2) at(a, 0); for (let b = 0; b < nz - 1; b += 2) at(nx - 1, b); for (let a = nx - 1; a > 0; a -= 2) at(a, nz - 1); for (let b = nz - 1; b > 0; b -= 2) at(0, b);
+      rim.forEach(([x, z, y], k) => far.forEach((f, j) => { const X = x * (1 + f), Z = z * (1 + f), o = k * far.length + j, n = ((k + 1) % rim.length) * far.length + j; p.push(X, f ? theme.beyond!(X, Z, y) : y, Z); t.push(X / theme.land.size, -Z / theme.land.size); if (j + 1 < far.length) q.push(o, o + 1, n, n, o + 1, n + 1); }));
+      const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); e.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); e.setIndex(q); e.computeVertexNormals(); this.add(e, ground);
+    }
     // The table goes on as a thick slab with a dark room under it.
     if (!theme.water) { let low = 0; for (const y of land) low = Math.min(low, y); const s = new Toy().box(LX + 5, 8, LZ + 5, theme.under[0], { p: [0, low - 4.3, 0], f: theme.under[1], g: 4 }, 2); this.add(s.geometry(0), vinyl); }
   }
@@ -108,7 +126,7 @@ export class World {
         const s = rand.in(0.9, 1.1), key = `${Math.floor(x / 64)},${Math.floor(z / 64)}`;
         (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(new THREE.Matrix4().compose(vec.set(x, y, z), quat.setFromEuler(eul.set(rand.in(-0.06, 0.06), yaw + rand.in(-0.15, 0.15), rand.in(-0.06, 0.06))), one.clone().multiplyScalar(s)));
       });
-      for (const list of tiles.values()) { const mesh = new THREE.InstancedMesh(geo, vinyl, list.length); list.forEach((q, k) => mesh.setMatrixAt(k, q)); mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.scene.add(mesh); this.garbage.push(() => mesh.dispose()); }
+      for (const list of tiles.values()) { const mesh = new THREE.InstancedMesh(geo, vinyl, list.length); list.forEach((q, k) => mesh.setMatrixAt(k, q)); mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.scene.add(mesh); this.row.push(mesh); this.garbage.push(() => mesh.dispose()); }
       this.garbage.push(() => geo.dispose());
     });
   }
@@ -124,7 +142,7 @@ export class World {
         const s = (a + ((k + 0.5) / n) * (b - a)) * track.step, p = track.point(s), low = Math.max(floor, track.landAt(p.x, p.z) - 0.3), h = p.y - D - low;
         // Nothing may stand on the road below.
         let free = h > 0.8; for (let i = 0; i < track.n && free; i += 2) if (track.kind[i] === 0 && Math.hypot(track.x[i] - p.x, track.z[i] - p.z) < track.w[i] + 4.2 && track.y[i] < p.y - 3) free = false;
-        if (free) { const g = new Toy(); theme.pier(g, h); t.join(g, [p.x, low, p.z], [0, p.yaw, 0]); }
+        if (free) { const g = new Toy(); theme.pier(g, h, !!theme.water && track.landAt(p.x, p.z) < theme.water.y); t.join(g, [p.x, low, p.z], [0, p.yaw, 0]); }
       } }
     }
     const railed = runs(track, (k) => k === 1), rails: THREE.BufferGeometry[] = [], [color, f, high] = theme.rail;
@@ -160,6 +178,35 @@ export class World {
     if (parts.length) this.add(mergeGeometries(parts), vinyl, true);
   }
 
+  /** A wall behind the far edge. */
+  private wall(wall: NonNullable<Theme['wall']>, rand: ReturnType<typeof rng>): void {
+    const { track } = this, g = new THREE.PlaneGeometry(wall.wide, wall.high + 30), uv = g.attributes.uv, z = -track.def.land.z / 2 - 9, t = new Toy();
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * wall.wide) / wall.tile, (uv.getY(i) * (wall.high + 30)) / wall.tile);
+    this.add(g, material(wall)).position.set(0, wall.high / 2 - 15, z); wall.hang(t, rand); this.add(t.geometry(0), vinyl).position.set(0, 0, z);
+  }
+
+  /** Belts that carry whatever stands on them, with arrows that show which way. */
+  private belts(): void {
+    const { track, clock } = this;
+    for (const b of track.def.belts ?? []) {
+      const a = track.at(b.at[0]), L = (track.at(b.at[1]) - a + track.length) % track.length, w = (b.lat[1] - b.lat[0]) / 2, t = new Toy();
+      const m = new THREE.MeshStandardMaterial({ roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 }), good = b.speed > 0;
+      m.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, { time: clock, size: { value: new THREE.Vector2(w * 2, L) }, pace: { value: b.speed }, paint: { value: new THREE.Color(good ? 0xf7c52e : 0xe2503a) }, grit: { value: new THREE.Color(good ? 0x3f5a52 : 0x5a3428) } });
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOn = uv;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn; uniform float time, pace; uniform vec2 size; uniform vec3 paint, grit;')
+          .replace('#include <color_fragment>', `vec2 at = vOn * size; at.x -= size.x * .5; float run = at.y - time * pace, way = sign(pace);
+            vec2 cell = floor(vec2(at.x, run) * 7.); float n = fract(sin(dot(mod(cell, 91.), vec2(12.98, 78.23))) * 43758.5);
+            float d = fract((run + way * abs(at.x) * .9) / 5.5), on = smoothstep(.0, .03, d) * smoothstep(.27, .24, d) * step(abs(at.x), size.x * .33), seam = step(fract(run / 16.5), .02);
+            diffuseColor.rgb = mix(grit * (.7 + .6 * n), paint, on * (.82 + .18 * n)); diffuseColor.rgb *= 1. - .45 * seam; diffuseColor.rgb *= .62 + .38 * smoothstep(.0, .5, size.x * .5 - abs(at.x));`);
+      };
+      this.add(patch(track, a, a + L, b.lat[0], b.lat[1], () => 0.09, 6), m);
+      // A steel roller at each end.
+      for (const s of [a, a + L]) { const p = track.point(s, (b.lat[0] + b.lat[1]) / 2), g = new Toy(); g.cyl(0.22, 0.22, w * 2 + 0.2, 0xc9ced2, { r: [0, 0, Math.PI / 2], f: METAL }, 14); for (const e of [-1, 1]) g.box(0.5, 0.42, 0.9, 0x33393d, { p: [e * (w + 0.1), 0, 0], f: PAINT }, 0.1); t.join(g, [p.x, p.y + 0.02, p.z], [0, p.yaw, 0]); }
+      this.add(t.geometry(0), vinyl);
+    }
+  }
+
   /** Boost strips, spills and the moving dangers. */
   private extras(): void {
     const { track, theme, clock } = this;
@@ -181,35 +228,81 @@ export class World {
       for (const k of track.def.slicks) { const a = track.at(k.at[0]), L = (track.at(k.at[1]) - a + track.length) % track.length; this.add(patch(track, a - 1.5, a + L + 1.5, k.lat[0] - 0.8, k.lat[1] + 0.8, () => 0.05, 8), goo); }
       this.garbage.push(() => blot.dispose());
     }
-    for (const h of track.def.hazards ?? []) {
-      const t = new Toy(); theme.obstacle[h.look](t);
-      if (h.kind === 'spray') {
-        const s = (track.at(h.at[0]) + track.at(h.at[1])) / 2, i = track.index(s), p = track.point(s, h.from * (track.w[i] + (h.from < 0 ? track.left[i] : track.right[i]) + 4)), m = toyMesh(t.geometry()); m.position.set(p.x, track.landAt(p.x, p.z), p.z); m.rotation.y = p.yaw; this.scene.add(m); this.obstacles.push(new THREE.Group());
-      } else {
-        const m = toyMesh(t.geometry(0)), g = new THREE.Group(); g.add(m); this.scene.add(g); this.obstacles.push(g);
-      }
+    this.belts();
+    for (const h of track.def.hazards ?? []) this.obstacles.push(this.hazard(h));
+  }
+
+  /** Builds one danger, and says how to move it. */
+  private hazard(h: NonNullable<Track['def']['hazards']>[number]): (o: Obstacle, time: number) => void {
+    const { track, theme } = this, body = new Toy(), base = theme.stand?.[h.look], g = new THREE.Group(); theme.obstacle[h.look](body);
+    const m = toyMesh(body.geometry(0)); g.add(m); this.scene.add(g);
+    const stand = (x: number, y: number, z: number, yaw: number): void => { if (!base) return; const t = new Toy(); base(t); const q = toyMesh(t.geometry(0)); q.position.set(x, y, z); q.rotation.y = yaw; this.scene.add(q); };
+    if (h.kind === 'spray') {
+      const a = track.at(h.at[0]), L = (track.at(h.at[1]) - a + track.length) % track.length, s = a + L / 2, i = track.index(s), out = track.w[i] + (h.from < 0 ? track.left[i] : track.right[i]) + (h.look === 'wave' ? 24 : base ? 7 : 4), p = track.point(s, h.from * out), y = track.landAt(p.x, p.z), yaw = p.yaw + (base ? (h.from * Math.PI) / 2 : 0);
+      g.position.set(p.x, y, p.z); g.rotation.y = yaw; stand(p.x, y, p.z, yaw);
+      if (h.look === 'wave') return this.wave(a, L, h.from, g);
+      if (h.look !== 'fan') return () => undefined;
+      m.position.y = 11; let last = 0;
+      return (o, time) => { m.rotation.z += Math.min(0.1, Math.max(0, time - last)) * (3 + o.turn * 26); last = time; };
     }
+    if (h.kind === 'stomp') {
+      if (h.look !== 'hammer') return (o) => { g.position.set(o.x, o.y + o.turn, o.z); g.rotation.y = o.yaw; if (h.look === 'drop') { const q = o.turn < 0.4 ? 0.35 : 1; g.scale.set(2 - q, q, 2 - q); } };
+      // The hammer swings on a post beside the road.
+      const arm = 15, high = 5.7, side = Math.sign(h.lat) || 1, p = track.point(track.at(h.at), h.lat + side * arm), yaw = p.yaw + (side < 0 ? Math.PI : 0); m.position.set(arm, -high, 0);
+      stand(p.x, p.y, p.z, yaw); g.position.set(p.x, p.y + high, p.z); g.rotation.order = 'YXZ';
+      return (o) => { g.rotation.set(0, yaw, o.turn * 0.115); };
+    }
+    return (o, time) => {
+      g.position.set(o.x, o.y, o.z); g.rotation.set(0, o.yaw, 0);
+      if (h.look === 'duck') m.rotation.set(0, Math.cos(time) > 0 ? -1.571 : 1.571, Math.sin(time * 5) * 0.08);
+      else if (h.look === 'crab') { m.rotation.set(0, Math.PI, Math.sin(time * 15) * 0.09); m.position.y = Math.abs(Math.sin(time * 15)) * 0.22; }
+      else if (h.look === 'spool' || h.look === 'tin') m.rotation.set(Math.PI / 2, 0, o.turn, 'ZXY'); else m.rotation.set(0, 0, o.turn);
+    };
+  }
+
+  /** A thin sheet of sea that runs up over the road and drains away again. */
+  private wave(from: number, long: number, side: number, bob: THREE.Object3D): (o: Obstacle, time: number) => void {
+    const { track, theme, clock } = this, front = { value: 0 }, i = track.index(from + long / 2), w = track.w[i], out = w + 26, water = theme.water!;
+    const m = new THREE.MeshPhysicalMaterial({ color: water.color, roughness: 0.08, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, envMapIntensity: 1.3 });
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { time: clock, front, waves: { value: waveTexture() }, size: { value: new THREE.Vector2(out + w + 2, long + 16) } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOn = uv;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn; uniform float time, front; uniform sampler2D waves; uniform vec2 size;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec2 at = vOn * size; vec4 a = texture2D(waves, at * .05 + vec2(time * .03, 0.)), b = texture2D(waves, at * .11 - vec2(time * .05, time * .02));
+          float ends = smoothstep(0., .1, vOn.y) * smoothstep(1., .9, vOn.y), edge = front * size.x * 1.03 * (.35 + .65 * ends) + sin(at.y * .32 + time) * 1.1 + sin(at.y * .83 - time * 1.7) * .5 + (a.w - .5) * 2.4;
+          float d = edge - at.x, wet = smoothstep(0., .25, d), lace = smoothstep(.16, .4, min(a.z, b.z) * 1.6 + .1) , foam = max(smoothstep(1.5, .1, d), smoothstep(7., 1., d) * lace);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), foam); diffuseColor.a = wet * mix(.5, .96, foam) * smoothstep(0., .04, front);`)
+        .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4((a.x + b.x - 1.) * .5, 0., (a.y + b.y - 1.) * .5, 0.)).xyz);');
+    };
+    const mesh = this.add(patch(track, from - 8, from + long + 8, side * out, -side * (w + 2), (s, lat) => { const p = track.point(s, lat); return Math.abs(lat) > w + 1 ? Math.max(track.landAt(p.x, p.z), water.y) - p.y + 0.12 : 0.1; }, 16), m); mesh.renderOrder = 3;
+    if (side > 0) (m as THREE.Material).side = THREE.BackSide;
+    const y = Math.max(water.y, bob.position.y);
+    return (o, time) => { front.value = o.turn; mesh.visible = o.turn > 0.01; bob.position.y = y + Math.sin(time * 1.6) * 0.3; bob.rotation.set(Math.sin(time * 1.3) * 0.12, 0.4, Math.sin(time * 1.1 + 1) * 0.12); };
   }
 
   /** Big things in their places, small ones scattered, and all of it merged into tiles that are skipped when out of view. */
   private scenery(rand: ReturnType<typeof rng>, id: TrackId): void {
     const { track, theme } = this, taken: [number, number, number][] = [], { x: LX, z: LZ } = track.def.land, tiles = new Map<string, Toy>();
-    const put = (x: number, z: number, yaw: number, k: number, build: (t: Toy) => void, lift = 0): void => { const key = `${Math.floor(x / 80)},${Math.floor(z / 80)}`, g = new Toy(); build(g); g.size(k); (tiles.get(key) ?? tiles.set(key, new Toy()).get(key)!).join(g, [x, (theme.water && track.landAt(x, z) < theme.water.y ? theme.water.y - 0.7 : track.landAt(x, z)) + lift, z], [0, yaw, 0]); };
+    const put = (x: number, z: number, yaw: number, k: number, build: (t: Toy) => void, lift = 0, small = false): void => { const wide = small ? 48 : 80, key = `${small ? 'small ' : ''}${Math.floor(x / wide)},${Math.floor(z / wide)}`, g = new Toy(); build(g); g.size(k); (tiles.get(key) ?? tiles.set(key, new Toy()).get(key)!).join(g, [x, (theme.water && track.landAt(x, z) < theme.water.y ? theme.water.y - 0.7 : track.landAt(x, z)) + lift, z], [0, yaw, 0]); };
     const free = (x: number, z: number, r: number): boolean => Math.abs(x) + r < LX / 2 && Math.abs(z) + r < LZ / 2 && taken.every(([a, b, c]) => (a - x) ** 2 + (b - z) ** 2 > (c + r) ** 2) && track.clear(x, z, r * 0.92);
     for (const [model, x0, z0, yaw] of theme.place) {
       // The wanted spot, or the nearest one with room. A slightly smaller copy rather than none.
-      search: for (const k of [1, 0.86, 0.72]) for (let d = 0; d < 26; d += 2) for (let q = 0; q < (d ? 12 : 1); q++) { const x = x0 + Math.sin(q * 0.524) * d, z = z0 + Math.cos(q * 0.524) * d; if (free(x, z, model.r * k)) { taken.push([x, z, model.r * k]); put(x, z, yaw, k, (t) => model.build(t, rand)); break search; } }
+      search: for (const k of [1, 0.86, 0.72]) for (let d = 0; d < 26; d += 2) for (let q = 0; q < (d ? 12 : 1); q++) { const x = x0 + Math.sin(q * 0.524) * d, z = z0 + Math.cos(q * 0.524) * d; if (free(x, z, model.r * k)) { taken.push([x, z, model.r * k]); put(x, z, yaw, k, (t) => model.build(t, rand)); if (model.hot) this.steam.push([x, track.landAt(x, z) + model.hot * k, z]); break search; } }
     }
+    const dry = (x: number, z: number): boolean => !theme.water || track.landAt(x, z) > theme.water.y + 0.5;
+    this.crowd = new Crowd(this.scene, track, rand, free, (x, z, r) => taken.push([x, z, r]), dry);
     for (const [model, count] of theme.scatter) for (let n = 0, tries = 0; n < (PHONE ? Math.ceil(count * 0.6) : count) && tries < count * 40; tries++) {
       const s = rand() * track.length, side = rand() < 0.5 ? -1 : 1, i = track.index(s), k = rand.in(0.8, 1.15), p = track.point(s, side * (track.w[i] + 5 + model.r * k + rand() ** 2 * 30));
-      if (free(p.x, p.z, model.r * k)) { taken.push([p.x, p.z, model.r * k]); put(p.x, p.z, rand.in(0, 6.28), k, (t) => model.build(t, rand)); n++; }
+      if (theme.water?.shape === 'sea' && !dry(p.x, p.z)) continue;
+      if (free(p.x, p.z, model.r * k)) { taken.push([p.x, p.z, model.r * k]); put(p.x, p.z, rand.in(0, 6.28), k, (t) => model.build(t, rand), 0, PHONE); n++; }
     }
     if (id === 'sewing') { const p = track.point(track.at(12.55), -16); put(p.x, p.z, p.yaw + Math.PI, 1, machine); put(-60, 26, 1.0, 1, LAMP); }
-    for (const t of tiles.values()) { const m = this.add(t.geometry(0), vinyl, true); m.geometry.computeBoundingSphere(); }
+    for (const [key, t] of tiles) { const m = this.add(t.geometry(0), vinyl, true); m.geometry.computeBoundingSphere(); if (key.startsWith('small')) this.small.push(m); }
     if (theme.lamp) { const l = new THREE.PointLight(theme.lamp.color, theme.lamp.power, 190, 1.7); l.position.set(...theme.lamp.at); this.scene.add(l); }
   }
 
-  private grass(rand: ReturnType<typeof rng>): void {
+  private grass(rand: ReturnType<typeof rng>, { many, hue }: NonNullable<Theme['grass']>): void {
     const { track, clock } = this, blades = 7, pos: number[] = [], tip: number[] = [], index: number[] = [];
     for (let b = 0; b < blades; b++) { const a = (b / blades) * 6.28 + 0.4, d = 0.12 + (b % 3) * 0.16, h = 0.9 + (b % 4) * 0.32, w = 0.085, lean = 0.36, cx = Math.sin(a) * d, cz = Math.cos(a) * d, o = pos.length / 3; for (const [k, ww] of [[0, 1], [0.5, 0.8], [1, 0]] as const) for (const s of ww ? [-1, 1] : [0]) { pos.push(cx + Math.cos(a) * w * ww * s + Math.sin(a) * lean * k * k, h * k, cz - Math.sin(a) * w * ww * s + Math.cos(a) * lean * k * k); tip.push(k); } index.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('tip', new THREE.Float32BufferAttribute(tip, 1)); g.setIndex(index);
@@ -223,33 +316,46 @@ export class World {
         // Blades are lit like the lawn they stand on, not as a hundred little mirrors.
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     };
-    const want = PHONE ? 3200 : 11000, tiles = new Map<string, THREE.Matrix4[]>();
+    const want = (PHONE ? 3200 : 11000) * many, tiles = new Map<string, THREE.Matrix4[]>();
     for (let k = 0, n = 0; n < want && k < want * 4; k++) {
       const s = rand() * track.length, i = track.index(s), side = rand() < 0.5 ? -1 : 1; if (track.kind[i]) continue;
       const edge = track.w[i] + (side < 0 ? track.left[i] : track.right[i]), out = rand() < 0.16 ? rand.in(track.w[i] + 0.6, edge) : edge + 1.4 + rand() ** 1.7 * 24, p = track.point(s, side * out);
       if (out > edge && !track.clear(p.x, p.z, 0.2)) continue;
-      const y = track.landAt(p.x, p.z); if (this.theme.water && y < this.theme.water.y + 0.4) continue;
+      const y = track.landAt(p.x, p.z); if (this.theme.water && y < this.theme.water.y + (many < 1 ? 1.6 : 0.4)) continue;
       const big = out < edge ? rand.in(0.35, 0.6) : rand.in(0.75, 1.7), key = `${Math.floor(p.x / 48)},${Math.floor(p.z / 48)}`;
       (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, y - 0.05, p.z), new THREE.Quaternion().setFromEuler(eul.set(0, rand.in(0, 6.28), 0)), new THREE.Vector3(big, big * rand.in(0.8, 1.3), big))); n++;
     }
-    for (const list of tiles.values()) { const mesh = new THREE.InstancedMesh(g, m, list.length); list.forEach((q, k) => { mesh.setMatrixAt(k, q); mesh.setColorAt(k, col.setHSL(0.25 + rand.in(-0.03, 0.03), rand.in(0.42, 0.6), rand.in(0.3, 0.42))); }); mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.scene.add(mesh); this.garbage.push(() => mesh.dispose()); }
+    for (const list of tiles.values()) { const mesh = new THREE.InstancedMesh(g, m, list.length); list.forEach((q, k) => { mesh.setMatrixAt(k, q); mesh.setColorAt(k, col.setHSL(hue + rand.in(-0.03, 0.03), rand.in(0.42, 0.6), rand.in(0.3, 0.42))); }); mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.scene.add(mesh); this.garbage.push(() => mesh.dispose()); }
     this.garbage.push(() => { g.dispose(); m.dispose(); });
   }
 
-  private water(): void {
-    const { theme, clock, track } = this, w = theme.water!, { x, z } = track.def.land;
+  private water(w: NonNullable<Theme['water']>): void {
+    const { clock, track } = this, { x, z } = track.def.land, sea = w.shape === 'sea';
     const m = new THREE.MeshPhysicalMaterial({ color: w.color, roughness: 0.06, transparent: true, opacity: w.clear, envMapIntensity: 1.4, depthWrite: false });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { time: clock, waves: { value: waveTexture() }, deep: { value: new THREE.Color(w.deep) } });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt; uniform float time; uniform sampler2D waves; uniform vec3 deep;')
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;' + (sea ? ' attribute float depth; varying float vDeep; uniform float time;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;' + (sea ? ' vDeep = depth; transformed.y += min(1., max(0., depth) * .2) * (sin(position.x * .07 + time * 1.1) + sin(position.z * .11 - time * .9)) * .16;' : ''));
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt; uniform float time; uniform sampler2D waves; uniform vec3 deep;' + (sea ? ' varying float vDeep;' : ''))
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec4 a = texture2D(waves, vAt * .028 + vec2(time * .014, time * .01)), b = texture2D(waves, vAt * .061 - vec2(time * .02, -time * .012));
-          diffuseColor.rgb = mix(deep, diffuseColor.rgb, .45 + .55 * a.w) + vec3(.5, .75, .7) * min(a.z, b.z) * 1.1;`)
+          diffuseColor.rgb = mix(deep, diffuseColor.rgb, .45 + .55 * a.w) + vec3(.5, .75, .7) * min(a.z, b.z) * 1.1;${sea ? `
+          // Clear in the shallows, with lines of foam that come in and fade.
+          float in1 = fract(time * .11), line = vDeep + (a.w - .5) * .9, surf = smoothstep(.34, .0, abs(line - (1. - in1) * 3.2)) * in1 * smoothstep(1., .8, in1), lip = smoothstep(.42, .05, line + sin(time * .7) * .12);
+          float foam = clamp(max(surf, lip) * smoothstep(.2, .5, a.w + b.w * .5), 0., 1.);
+          diffuseColor.rgb = mix(mix(vec3(.45, .86, .8), diffuseColor.rgb, smoothstep(0., 5., vDeep)), vec3(1.), foam); diffuseColor.a = mix(mix(.42, diffuseColor.a, smoothstep(0., 3.5, vDeep)), .95, foam);` : ''}`)
         .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4((a.x + b.x - 1.) * .85, 0., (a.y + b.y - 1.) * .85, 0.)).xyz);');
     };
-    const pond = this.theme.grass, mesh = this.add((pond ? new THREE.CircleGeometry(1, 40).scale(50, 31, 1).translate(-4, 62, 0) : new THREE.PlaneGeometry(x * 1.25, z * 1.25)).rotateX(-Math.PI / 2), m); mesh.position.y = w.y; mesh.renderOrder = 2;
-    if (pond) return;
+    const shape = (): THREE.BufferGeometry => {
+      if (w.shape === 'tub') return new THREE.PlaneGeometry(x * 1.25, z * 1.25).rotateX(-Math.PI / 2);
+      if (w.shape === 'pond') return new THREE.CircleGeometry(1, 40).scale(50, 31, 1).translate(-4, 62, 0).rotateX(-Math.PI / 2);
+      // Close cells near the shore, long ones out to the horizon. Each corner knows how deep it is there.
+      const xs: number[] = [-640, -420, -280, -200], zs: number[] = [-640, -430, -290, -200, -160]; for (let v = -x / 2; v <= x / 2; v += 5) xs.push(v); xs.push(200, 280, 420, 640); for (let v = -z / 2; v <= 0; v += 3) zs.push(v);
+      const pos: number[] = [], depth: number[] = [], idx: number[] = [], n = xs.length;
+      zs.forEach((b, r) => xs.forEach((a, c) => { const inside = Math.abs(a) <= x / 2 && b >= -z / 2; pos.push(a, 0, b); depth.push(inside ? w.y - track.landAt(a, b) : b < -96 ? 9 : w.y - (this.theme.beyond?.(a, b, 2) ?? 0)); if (r + 1 < zs.length && c + 1 < n) { const k = r * n + c; idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); } }));
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('depth', new THREE.Float32BufferAttribute(depth, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
+    };
+    const mesh = this.add(shape(), m); mesh.position.y = w.y; mesh.renderOrder = 2;
+    if (w.shape !== 'tub') return;
     // The side of the bath: a tall white wall with a rolled rim, all the way round.
     const N = 96, prof: [number, number][] = [[0, -9], [3, 0], [6, 11], [8, 17], [11, 19.4], [15, 19.4], [18, 17.4]], pos: number[] = [], idx: number[] = [];
     for (let k = 0; k <= N; k++) { const a = (k / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = (v: number): number => Math.sign(v) * Math.abs(v) ** 0.55; for (const [o, y] of prof) pos.push(q(c) * (x / 2 + 6 + o), y, q(s) * (z / 2 + 6 + o)); if (k < N) for (let j = 0; j + 1 < prof.length; j++) { const u = k * prof.length + j, v = u + prof.length; idx.push(u, v, u + 1, u + 1, v, v + 1); } }
@@ -285,11 +391,16 @@ export class World {
     for (const m of [this.sweets, this.crumbs]) if (m) { m.castShadow = true; m.frustumCulled = false; this.scene.add(m); }
   }
 
+  /** For slow phones: the lowest picture quality also draws fewer shapes, not only fewer pixels. */
+  thin(on: boolean): void { this.sight = on ? 55 : 105; for (const o of [...this.row, ...this.crowd.meshes]) o.castShadow = !on; }
+
   update(race: Race | null, time: number, focus: THREE.Vector3): void {
     this.clock.value = time;
     const { sun, theme } = this, cell = (this.reach * 2) / sun.shadow.mapSize.x * 8;
     vec.set(Math.round(focus.x / cell) * cell, Math.round(focus.y / cell) * cell, Math.round(focus.z / cell) * cell);
     sun.target.position.copy(vec); sun.position.set(...theme.sun.from).add(vec);
+    const dt = clamp(time - this.last, 0, 0.1), cars = race?.cars ?? []; this.last = time; if (dt) { this.crowd.update(dt, cars, focus); this.flock?.update(dt, cars); }
+    for (const m of this.small) { const { center: c, radius: r } = m.geometry.boundingSphere!; m.visible = Math.hypot(c.x - focus.x, c.z - focus.z) < this.sight + r; }
     if (!race) return;
     const spin = (list: Race['boxes'], mesh: THREE.InstancedMesh | null, lift: number, tilt: number, bob: number): void => {
       if (!mesh) return;
@@ -297,12 +408,7 @@ export class World {
       one.set(1, 1, 1); mesh.instanceMatrix.needsUpdate = true;
     };
     spin(race.boxes, this.sweets, 1.35, 0.35, 0.16); spin(race.crumbs, this.crumbs, 0.75, 0.2, 0.08);
-    race.obstacles.forEach((o, k) => {
-      const g = this.obstacles[k]; if (!g || o.def.kind === 'spray') return;
-      g.position.set(o.x, o.y + (o.def.kind === 'stomp' ? o.turn : 0), o.z);
-      if (o.def.kind === 'roll') { const lie = o.def.look === 'spool'; g.rotation.set(0, o.yaw, 0); const m = g.children[0]; if (o.def.look === 'duck') m.rotation.set(0, Math.cos(time) > 0 ? -1.571 : 1.571, Math.sin(time * 5) * 0.08); else if (lie) m.rotation.set(Math.PI / 2, 0, o.turn, 'ZXY'); else m.rotation.set(0, 0, o.turn); }
-      else { g.rotation.y = o.yaw; if (o.def.look === 'drop') { const q = o.turn < 0.4 ? 0.35 : 1; g.scale.set(2 - q, q, 2 - q); } }
-    });
+    race.obstacles.forEach((o, k) => this.obstacles[k]?.(o, time));
   }
-  dispose(): void { for (const f of this.garbage) f(); this.sweets?.dispose(); this.crumbs?.dispose(); this.sun.dispose(); }
+  dispose(): void { for (const f of this.garbage) f(); this.crowd.dispose(); this.flock?.dispose(); this.sweets?.dispose(); this.crumbs?.dispose(); this.sun.dispose(); }
 }

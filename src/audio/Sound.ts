@@ -108,7 +108,7 @@ export class Sound {
         case 'level': if (mine) this.play(`level${e.n}` as Sfx); break;
         case 'boost': case 'pad': this.play('boost', v, pan); break;
         case 'hop': if (mine) this.play('hop'); break;
-        case 'lost': this.play(ear && race.track.def.id === 'bath' ? 'splash' : 'fall', v, pan); break;
+        case 'lost': this.play(ear && (race.track.def.id === 'bath' || race.track.def.id === 'beach') ? 'splash' : 'fall', v, pan); break;
         case 'lap': case 'last': if (mine) this.play(e.kind); break;
         case 'crumb': case 'item': case 'draft': case 'stall': if (mine) this.play(e.kind); break;
         case 'finish': if (mine) this.play(e.n <= 3 ? 'win' : 'lose'); break;
@@ -163,7 +163,10 @@ export class Sound {
   private lead(p: number, t: number, dur: number, voice: string, vol: number): void {
     const f = hertz(p), out = this.music;
     if (voice === 'marimba') { this.tone({ f0: f, dur: 0.42, gain: 0.3 * vol }, out, t); this.tone({ f0: f * 4, dur: 0.09, gain: 0.08 * vol }, out, t); this.tone({ type: 'triangle', f0: f * 2, dur: 0.16, gain: 0.05 * vol }, out, t); return; }
+    if (voice === 'ukulele') { for (const [type, k, d, v] of [['triangle', 1, 0.5, 0.26], ['sawtooth', 1.003, 0.16, 0.05], ['sine', 2, 0.3, 0.09], ['sine', 3.01, 0.1, 0.05]] as [OscillatorType, number, number, number][]) this.tone({ type, f0: f * k, dur: d, gain: v * vol }, out, t); return; }
     const ctx = this.ctx!, g = ctx.createGain(), lp = ctx.createBiquadFilter(), v = ctx.createOscillator(), depth = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = voice === 'whistle' ? 5200 : voice === 'clarinet' ? 1700 : 2300;
+    // Brass opens up as it is blown.
+    if (voice === 'brass') { lp.frequency.setValueAtTime(600, t); lp.frequency.linearRampToValueAtTime(3000, t + 0.05); lp.frequency.linearRampToValueAtTime(1500, t + 0.05 + dur); lp.Q.value = 1.4; }
     v.frequency.value = 5.6; depth.gain.setValueAtTime(0, t); depth.gain.linearRampToValueAtTime(f * 0.009, t + Math.min(0.25, dur)); v.connect(depth);
     const peak = (voice === 'whistle' ? 0.2 : voice === 'clarinet' ? 0.13 : 0.075) * vol; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + 0.02); g.gain.setValueAtTime(peak * 0.85, t + Math.max(0.03, dur - 0.04)); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.03);
     for (const [type, tune] of (voice === 'whistle' ? [['triangle', 1], ['sine', 2]] : voice === 'clarinet' ? [['square', 1]] : [['sawtooth', 0.996], ['sawtooth', 1.004]]) as [OscillatorType, number][]) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f * tune; depth.connect(o.frequency); o.connect(lp); o.start(t); o.stop(t + dur + 0.06); }

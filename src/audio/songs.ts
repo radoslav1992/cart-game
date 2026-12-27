@@ -1,7 +1,7 @@
 import type { TrackId } from '../sim/tracks';
 
 /** Bars are split by "|", eight eighth-notes each. A dot is silence, a dash holds the note before it. */
-export interface Song { bpm: number; swing: number; voice: 'whistle' | 'squeezebox' | 'marimba' | 'clarinet'; chords: string[]; tune: string[]; bass: number[] }
+export interface Song { bpm: number; swing: number; voice: 'whistle' | 'squeezebox' | 'marimba' | 'clarinet' | 'ukulele' | 'brass'; chords: string[]; tune: string[]; bass: number[] }
 const bars = (s: string): string[] => s.split('|').flatMap((b) => { const n = b.trim().split(/\s+/); if (n.length !== 8) throw new Error(`Bar with ${n.length} notes: ${b}`); return n; });
 
 export const SONGS: Record<TrackId, Song> = {
@@ -21,6 +21,14 @@ export const SONGS: Record<TrackId, Song> = {
     chords: 'Dm Dm Gm A Dm Bb A Dm F C Gm Dm Bb Gm A A'.split(' '),
     tune: bars(`D5 . F5 . E5 D5 C#5 D5 | A4 - - . A4 Bb4 A4 G4 | G4 . Bb4 . D5 . C5 Bb4 | A4 - C#5 - E5 - - . | F5 . D5 . E5 D5 C#5 D5 | F5 . D5 . Bb4 . F4 . | E4 G4 A4 C#5 E5 . C#5 . | D5 - - . . . . . |
       A4 . C5 . F5 - C5 . | G4 . C5 . E5 - C5 . | Bb4 . D5 . G5 . F5 D5 | F5 - E5 - D5 - - . | D5 . F5 . Bb5 . A5 F5 | G5 . D5 . Bb4 . G4 . | A4 . C#5 . E5 . G5 . | F5 . E5 . C#5 . A4 .`) },
+  beach: { bpm: 122, swing: 0, voice: 'ukulele', bass: [0, -1, -1, 7, -1, -1, 7, -1],
+    chords: 'C F G C C F G C Am F C G Am F G C'.split(' '),
+    tune: bars(`E5 . . G5 . E5 C5 . | A4 . . C5 . A4 F4 . | B4 . D5 . G5 . F5 D5 | E5 - - . C5 - . . | G5 . . E5 . G5 C5 . | A5 . . F5 . C5 A4 . | G4 B4 D5 . F5 . D5 B4 | C5 - - . . . . . |
+      A4 . C5 . E5 - . C5 | F5 . E5 . C5 - . A4 | G4 . C5 . E5 - . G5 | D5 - - . B4 . D5 . | E5 . C5 . A4 . C5 E5 | F5 . A5 . F5 . C5 . | G5 . F5 . D5 . B4 . | C5 - - . G4 . C5 .`) },
+  workshop: { bpm: 138, swing: 0.22, voice: 'brass', bass: [0, -1, 7, -1, 0, -1, 7, 0],
+    chords: 'Gm Gm Cm D Gm Eb D Gm Bb F Cm Gm Eb Cm D D'.split(' '),
+    tune: bars(`G4 . Bb4 . D5 . Bb4 G4 | G4 . Bb4 . D5 - . . | C5 . Eb5 . G5 . Eb5 C5 | D5 - - . A4 . F#4 . | G4 . Bb4 . D5 . G5 . | Eb5 . G5 . Bb4 . Eb5 . | D5 C5 A4 . F#4 . A4 . | G4 - - . . . . . |
+      D5 . D5 F5 . D5 Bb4 . | C5 . C5 F5 . C5 A4 . | Eb5 . D5 . C5 . G4 . | Bb4 - A4 - G4 - . . | G4 . Bb4 . Eb5 . G5 . | Eb5 . C5 . G4 . C5 . | D5 . F#5 . A5 . F#5 D5 | C5 . A4 . F#4 . D4 .`) },
 };
 const STEPS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 /** Half steps above the lowest C. */

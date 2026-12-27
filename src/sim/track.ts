@@ -28,6 +28,8 @@ export interface TrackDef {
   bridges?: { at: Stretch; open?: boolean }[];
   gaps?: Stretch[];
   ramps?: Ramp[]; slicks?: Slick[]; hazards?: Hazard[];
+  /** Moving belts in the road. They carry along whatever stands on them, forwards or backwards. */
+  belts?: { at: Stretch; lat: [number, number]; speed: number }[];
   /** Boost strips: place number and sideways offset. */
   pads?: [number, number][];
   boxes: number[];

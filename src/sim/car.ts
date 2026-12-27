@@ -20,6 +20,11 @@ export class Car {
   steer = 0;
   /** From 0 to 1: how much the car itself turns away from the edge of the road. */
   help = 0;
+  /**
+   * From 0 to 1: how much the car follows the road by itself. The wheel then says where across the road to go
+   * and no longer how hard to turn, which is what a thumb on glass can do well.
+   */
+  lane = 0;
   input: Input = idle();
   spot: Spot = { i: 0, s: 0, lat: 0 };
   ground: Ground = { y: 0, surface: 'road', slick: null, ramp: false };
@@ -38,7 +43,7 @@ export class Car {
   wrong = 0;
   /** Multiplies the top speed of rivals, so that a race stays a race. */
   pull = 1;
-  private hopHeld = false; private rampAgo = 9; private wall = 0;
+  private hopHeld = false; private spent = false; private rampAgo = 9; private wall = 0;
   readonly top: number; readonly push: number; readonly turning: number; readonly mass: number;
 
   constructor(readonly id: number, readonly racer: RacerId, readonly human: boolean, top: number) {
@@ -74,7 +79,7 @@ export class Car {
     if (this.lost > 0) { this.fall(dt, track, tell); return; }
 
     const inp = racing ? this.input : idle(), free = !this.helpless;
-    const steer = free ? this.guided(track, clamp(inp.steer, -1, 1)) : 0;
+    const wish = clamp(inp.steer, -1, 1), steer = free ? this.guided(track, wish) : 0;
     this.steer += (steer - this.steer) * ease(this.drift ? 11 : 15, dt);
     const speed = this.speed, abs = Math.abs(speed), slick = this.grounded && this.ground.slick, side = this.grounded && this.ground.surface === 'side';
 
@@ -86,18 +91,24 @@ export class Car {
       if (this.grounded && speed > 4) { this.vy += 5.2; this.grounded = false; tell('hop'); }
       if (this.rampAgo < 0.28 && !this.trick) { this.trick = 0.001; tell('trick'); }
     }
-    if (inp.drift && !this.drift && this.grounded && free && speed > 11 && Math.abs(steer) > 0.3) { this.drift = Math.sign(steer); this.charge = this.level = 0; tell('drift'); }
+    if (inp.drift && !this.drift && this.grounded && free && speed > 11) {
+      const way = this.lane && !this.spent ? this.leaning(track, wish) : this.lane ? 0 : Math.abs(steer) > 0.3 ? Math.sign(steer) : 0;
+      if (way) { this.drift = way; this.charge = this.level = 0; tell('drift'); }
+    }
+    if (!inp.drift) this.spent = false;
     if (this.drift) {
       const into = this.steer * this.drift;
       if (this.grounded && !side) this.charge += dt * (0.8 + 0.45 * clamp(into, -0.4, 1));
       while (this.level < 3 && this.charge >= DRIFT_AT[this.level]) tell('level', ++this.level);
-      if (!inp.drift || speed < 8 || !free) {
+      // Following the road, a drift ends by itself where the bend does.
+      const over = this.lane > 0 && this.grounded && track.turn[track.index(this.spot.s + speed * 0.2)] * this.drift < 0.006 && track.turn[track.index(this.spot.s + speed * 0.5)] * this.drift < 0.006; if (over) this.spent = true;
+      if (!inp.drift || over || speed < 8 || !free) {
         if (free && this.level && speed >= 8) { this.give(DRIFT_BOOST[this.level - 1], 1); tell('boost', this.level); }
         this.drift = this.charge = this.level = 0;
       }
     }
 
-    const cork = this.cork > 0, boosting = this.boost > 0 || cork;
+    const cork = this.cork > 0, boosting = this.boost > 0 || cork, feet = this.careful(track, inp);
     const bite = abs / (abs + 7) * (this.grounded ? 1 : 0.45);
     let rate = this.drift ? this.drift * this.turning * 1.42 * (0.74 + 0.6 * clamp(this.steer * this.drift, -1, 1)) : this.steer * this.turning * (slick ? 0.8 : 1);
     rate *= bite * (speed < -0.5 ? -1 : 1) * (boosting ? 0.94 : 1);
@@ -109,11 +120,11 @@ export class Car {
       let v = total * (speed < 0 ? -1 : 1);
       if (total > 0.05) {
         let slip = wrap(Math.atan2(this.vx, this.vz) + dir - this.yaw);
-        const grip = this.spin > 0 ? 0.6 : slick ? (slick === 'honey' ? 7 : 1.7) : this.drift ? 3.4 : side ? 6 : 10;
+        const grip = this.spin > 0 ? 0.6 : slick ? (slick === 'honey' ? 7 : 1.7) : this.drift ? 3.4 + 2.2 * this.lane : side ? 6 : 10;
         v *= 1 - Math.min(0.5, Math.abs(slip) * (this.drift ? 0.05 : 0.32) * dt);
         slip *= Math.exp(-grip * dt);
         const top = this.top * this.pull * (1 + this.crumbs * 0.006) * (side && !boosting ? 0.62 : 1) * (slick === 'honey' && !boosting ? 0.55 : 1) * (this.sneeze > 0 ? 0.66 : 1) * (this.squash > 0 ? 0.35 : 1) * (cork ? 1.6 : this.boost > 0 ? 1 + 0.34 * this.power : 1);
-        v = this.drive(v, top, inp, dt, boosting, slick);
+        v = this.drive(v, top, feet, dt, boosting, slick);
         const a = this.yaw + slip;
         this.vx = Math.sin(a) * v; this.vz = Math.cos(a) * v;
       } else {
@@ -131,8 +142,36 @@ export class Car {
     this.wrong = racing && facing < -0.35 ? this.wrong + dt : 0;
   }
 
-  /** Looks half a second ahead and turns the wheel back when that is beyond the edge. */
   private guided(track: Track, steer: number): number {
+    const own = this.kept(track, steer);
+    return this.lane && this.speed > 4 ? lerp(own, this.along(track, steer), this.lane) : own;
+  }
+
+  /** Turns the wheel so that the car runs along the road, at an angle across it that `wish` asks for. */
+  private along(track: Track, wish: number): number {
+    const v = this.speed, { i, s, lat } = this.spot, j = track.index(s + v * 0.24), room = Math.min(track.w[i], track.w[j]) - 1.9, T = 0.7;
+    // Never so far across that the edge is reached a moment from now.
+    const reach = (to: number): number => Math.asin(clamp((to - lat) / (v * T), -0.6, 0.6)), across = clamp(wish * 0.5, reach(-room), reach(room));
+    const off = wrap(Math.atan2(track.tx[j], track.tz[j]) - across - this.yaw), rate = track.turn[j] * v - off * 5.5, full = this.turning * v / (v + 7);
+    // A drifting car always turns; the wheel only makes that tighter or wider.
+    return this.drift ? clamp((rate * this.drift / (full * 1.42) - 0.74) / 0.6, -1, 1) * this.drift : clamp(rate / full, -1, 1);
+  }
+  /** Which way a drift goes when the car follows the road: with the bend, whatever the thumb is doing just then. */
+  private leaning(track: Track, wish: number): number {
+    const v = this.speed; let bend = 0; for (const t of [0.15, 0.4, 0.65]) { const b = track.turn[track.index(this.spot.s + v * t)]; if (Math.abs(b) > Math.abs(bend)) bend = b; }
+    return Math.abs(bend) > 0.018 ? Math.sign(bend) : Math.abs(wish) > 0.6 ? Math.sign(wish) : 0;
+  }
+  /** With the car following the road, it also lifts off before bends that are too tight for its speed. */
+  private careful(track: Track, inp: Input): Input {
+    if (!this.lane || this.drift || !this.grounded || !inp.gas || this.boost > 0 || this.cork > 0) return inp;
+    const v = this.speed; let sharp = 0;
+    for (let d = v * 0.15; d < v * 0.75; d += 2) sharp = Math.max(sharp, Math.abs(track.turn[track.index(this.spot.s + d)]));
+    const limit = (this.turning * 1.02) / Math.max(0.012, sharp);
+    return v > limit + 1.5 ? { ...inp, gas: false, brake: v > limit + 5 } : inp;
+  }
+
+  /** Looks half a second ahead and turns the wheel back when that is beyond the edge. */
+  private kept(track: Track, steer: number): number {
     const { i, lat } = this.spot;
     if (!this.help || this.speed < 5 || !this.grounded && track.kind[i] === 0) return steer;
     const along = Math.atan2(track.tx[i], track.tz[i]), ahead = track.index(this.spot.s + this.speed * 0.45), bend = wrap(Math.atan2(track.tx[ahead], track.tz[ahead]) - along);

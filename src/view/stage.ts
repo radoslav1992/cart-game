@@ -11,7 +11,9 @@ import type { World } from './world';
 
 /** Where everything was one step ago, so that pictures between two steps are smooth. */
 interface Pose { x: number; y: number; z: number; yaw: number }
-interface Rig { model: CarModel; was: Pose; flames: THREE.Mesh; bubble: THREE.Mesh; cork: THREE.Mesh; roll: number; pitch: number; squash: number; dip: number; slide: number; look: number; spin: number; flip: number }
+interface Rig { model: CarModel; was: Pose; flames: THREE.Mesh; bubble: THREE.Mesh; cork: THREE.Mesh; roll: number; pitch: number; squash: number; dip: number; slide: number; look: number; spin: number; flip: number;
+  /** Which way the driver looks at someone, and for how long still. */
+  glance: number; at: number; watch: number; lean: number }
 /** Colours of the three drift boosts. */
 export const LEVELS = [0xffe9a8, 0x18a4ff, 0xff8410, 0xff2c9c];
 const at = (c: Car, side: number, up: number, ahead: number): [number, number, number] => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return [c.x + k * side + s * ahead, c.y + up, c.z - s * side + k * ahead]; };
@@ -21,7 +23,7 @@ export class Stage {
   readonly specks = new Specks(); readonly skids = new Skids();
   readonly sprites = new THREE.Group();
   private group = new THREE.Group(); private rigs: Rig[] = []; private flying = new Map<number, THREE.Mesh>(); private race: Race | null = null;
-  private ghost: CarModel | null = null; private shown: CarModel | null = null; private shownAge = 0; private airTick = 0; private time = 0;
+  private ghosts: CarModel[] = []; private shown: CarModel | null = null; private shownAge = 0; private airTick = 0; private time = 0;
   private flameGeo: THREE.BufferGeometry; private flameMat: THREE.ShaderMaterial; private bubbleMat: THREE.ShaderMaterial; private bubbleGeo = new THREE.SphereGeometry(2.1, 32, 20); private corkGeo: THREE.BufferGeometry;
   private shapes: Record<Thing['kind'], THREE.BufferGeometry>; private clock = { value: 0 };
 
@@ -38,21 +40,20 @@ export class Stage {
     this.shapes = { marble: marble().geometry(0), wasp: wasp().geometry(0), jam: jam().geometry(0) };
   }
 
-  enter(race: Race, ghost: boolean): void {
+  enter(race: Race, ghosts: { racer: RacerId; color: number; spoon: number | null }[]): void {
     this.leave(); this.race = race; this.world.stock(race);
     for (const c of race.cars) {
       const model = carModel(c.racer), flames = new THREE.Mesh(this.flameGeo, this.flameMat), bubble = new THREE.Mesh(this.bubbleGeo, this.bubbleMat), stopper = toyMesh(this.corkGeo);
       const both = new THREE.Group(); for (const p of model.pipes) { const f = flames.clone(); f.position.set(...p); both.add(f); } flames.geometry = new THREE.BufferGeometry(); flames.add(both); flames.renderOrder = 4;
       bubble.position.y = 1; bubble.renderOrder = 4; model.body.add(flames, stopper); model.group.add(bubble); this.group.add(model.group);
-      this.rigs.push({ model, was: { x: c.x, y: c.y, z: c.z, yaw: c.yaw }, flames, bubble, cork: stopper, roll: 0, pitch: 0, squash: 0, dip: 0, slide: 0, look: 0, spin: 0, flip: 0 });
+      this.rigs.push({ model, was: { x: c.x, y: c.y, z: c.z, yaw: c.yaw }, flames, bubble, cork: stopper, roll: 0, pitch: 0, squash: 0, dip: 0, slide: 0, look: 0, spin: 0, flip: 0, glance: 0, at: -1, watch: Math.random() * 2, lean: 0 });
     }
-    if (ghost && race.you) {
-      this.ghost = carModel(race.you.racer);
-      const m = new THREE.MeshBasicMaterial({ color: 0xcfe9ff, transparent: true, opacity: 0.26, depthWrite: false });
-      this.ghost.group.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh) { q.material = m; q.castShadow = false; q.renderOrder = 3; } }); this.group.add(this.ghost.group); this.ghost.group.visible = false;
-    }
+    this.ghosts = ghosts.map(({ racer, color, spoon }) => {
+      const g = carModel(racer), m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: spoon === null ? 0.24 : 0.4, depthWrite: false });
+      g.group.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh) { q.material = m; q.castShadow = false; q.renderOrder = 3; } }); this.group.add(g.group); g.group.visible = false; return g;
+    });
   }
-  leave(): void { this.group.clear(); this.rigs = []; this.flying.clear(); this.ghost = this.shown = null; this.specks.clear(); this.skids.clear(); this.race = null; }
+  leave(): void { this.group.clear(); this.rigs = []; this.flying.clear(); this.ghosts = []; this.shown = null; this.specks.clear(); this.skids.clear(); this.race = null; }
 
   /** One car alone on the road, to be looked at. */
   show(racer: RacerId, p: { x: number; y: number; z: number; yaw: number }): void {
@@ -65,7 +66,7 @@ export class Stage {
   remember(): void { this.race?.cars.forEach((c, i) => { const w = this.rigs[i].was; w.x = c.x; w.y = c.y; w.z = c.z; w.yaw = c.yaw; }); }
   /** Where a car is drawn, `mix` of the way from the last step to this one. */
   pose(i: number, mix: number): Pose { const c = this.race!.cars[i], w = this.rigs[i].was; return Math.abs(c.x - w.x) + Math.abs(c.z - w.z) > 6 ? { x: c.x, y: c.y, z: c.z, yaw: c.yaw } : { x: lerp(w.x, c.x, mix), y: lerp(w.y, c.y, mix), z: lerp(w.z, c.z, mix), yaw: w.yaw + wrap(c.yaw - w.yaw) * mix }; }
-  setGhost(p: [number, number, number, number] | null): void { if (!this.ghost) return; this.ghost.group.visible = !!p; if (p) { this.ghost.group.position.set(p[0], p[1], p[2]); this.ghost.group.rotation.y = p[3]; } }
+  setGhost(n: number, p: [number, number, number, number] | null): void { const g = this.ghosts[n]?.group; if (!g) return; g.visible = !!p; if (p) { g.position.set(p[0], p[1], p[2]); g.rotation.y = p[3]; } }
 
   update(dt: number, mix: number, camera: THREE.Camera): void {
     const race = this.race; this.time += dt; this.clock.value = this.time;
@@ -109,9 +110,17 @@ export class Stage {
     m.tilt.scale.set(1 + (1 - s) * 0.45, s, 1 + (1 - s) * 0.45);
     m.wheels.forEach((w) => { w.rotation.x += (speed / m.r) * dt; });
     for (const f of m.front) f.rotation.y = -c.steer * 0.42 - (c.drift ? c.drift * -0.3 : 0);
-    r.look = lerp(r.look, -c.steer * 0.42 - c.drift * 0.22, ease(8, dt));
-    m.head.rotation.set(c.sneeze > 0 ? Math.max(0, Math.sin(c.sneeze * 9)) * 0.55 : Math.sin(this.time * 2 + c.id) * 0.03, r.look, -c.steer * 0.1);
-    m.head.position.set(...m.neck); m.head.position.y += bob * 2 - r.squash * 0.05;
+    // Now and then a driver looks at whoever is beside them.
+    if ((r.watch -= dt) < 0) {
+      if (r.at >= 0) { r.at = -1; r.watch = 0.7 + Math.random() * 2; }
+      else { let best = 11; for (const o of this.race!.cars) { const d = Math.hypot(o.x - c.x, o.z - c.z); if (o !== c && !o.lost && d < best) { best = d; r.at = o.id; } } r.watch = r.at < 0 ? 0.3 : 0.6 + Math.random() * 0.8; }
+    }
+    const other = r.at >= 0 && !c.drift && !c.helpless ? this.race!.cars[r.at] : null, side = other ? clamp(wrap(Math.atan2(other.x - c.x, other.z - c.z) - p.yaw), -1.5, 1.5) : 0;
+    r.glance = lerp(r.glance, side, ease(9, dt)); r.look = lerp(r.look, -c.steer * 0.42 - c.drift * 0.22, ease(8, dt)); r.lean = lerp(r.lean, c.boost > 0 ? -0.34 : c.input.brake ? 0.22 : 0, ease(8, dt));
+    // Dizzy after a spin, and up and down with joy after a good finish.
+    const dizzy = c.spin > 0 || c.squash > 0 ? 1 : 0, joy = c.done && c.rank <= 3 ? Math.abs(Math.sin(this.time * 7 + c.id)) : 0;
+    m.head.rotation.set(c.sneeze > 0 ? Math.max(0, Math.sin(c.sneeze * 9)) * 0.55 : Math.sin(this.time * 2 + c.id) * 0.03 + r.lean + dizzy * Math.sin(this.time * 15) * 0.25, r.look * (1 - Math.min(1, Math.abs(r.glance))) + r.glance, -c.steer * 0.1 + dizzy * Math.cos(this.time * 15) * 0.3);
+    m.head.position.set(...m.neck); m.head.position.y += bob * 2 - r.squash * 0.05 + joy * 0.22;
     const hot = c.boost > 0 || c.cork > 0; r.flames.visible = hot; r.flames.scale.setScalar(1); if (hot) r.flames.children[0].children.forEach((f) => f.scale.set(1, 1, 0.8 + Math.random() * 0.5));
     r.cork.visible = c.cork > 0;
     r.bubble.visible = c.bubble > 0 || (c.lost > 0 && c.lost <= 1.15); if (r.bubble.visible && c.bubble > 0 && c.bubble < 1.5) r.bubble.visible = Math.sin(this.time * 24) > -0.3;
@@ -138,7 +147,7 @@ export class Stage {
     if (c.stall > 0 && Math.random() < 0.5) { const w = at(c, 0, 0.9, -1.8); specks.add({ x: w[0], y: w[1], z: w[2], vy: 2.4, size: 0.9, grow: 1.8, life: 0.8, color: 0x4a4340, alpha: 0.6, kind: PUFF }); }
   }
   private dirt(w: [number, number, number], speed: number, yaw: number): void {
-    const air = this.world.theme.air, color = { dust: 0xd9a566, pollen: 0x7fb04a, bubble: 0xffffff, glow: 0xb9a8e0 }[air], kind = { dust: CRUMB, pollen: CRUMB, bubble: BUBBLE, glow: PUFF }[air];
+    const [color, kind] = { dust: [0xd9a566, CRUMB], pollen: [0x7fb04a, CRUMB], bubble: [0xffffff, BUBBLE], glow: [0xb9a8e0, PUFF], sand: [0xe6c78c, CRUMB], shavings: [0xe8c48c, CRUMB] }[this.world.theme.air];
     this.specks.add({ x: w[0], y: w[1] + 0.15, z: w[2], vx: -Math.sin(yaw) * speed * 0.15 + (Math.random() - 0.5) * 4, vy: 3 + Math.random() * 3, vz: -Math.cos(yaw) * speed * 0.15 + (Math.random() - 0.5) * 4, size: kind === CRUMB ? 0.14 + Math.random() * 0.14 : 0.4, life: 0.5, color, kind, fall: kind === CRUMB ? 20 : 1, spin: 8 });
   }
 
@@ -165,18 +174,28 @@ export class Stage {
   }
   private hazards(race: Race): void {
     for (const h of race.obstacles) if (h.def.kind === 'spray' && h.turn > 0.05) {
+      if (h.def.look === 'fan') { this.blow(race.track, h.def, h.turn); continue; }
+      if (h.def.look === 'wave') { if (Math.random() < 0.8) { const { track } = race, a = track.at(h.def.at[0]), p = track.point(a + Math.random() * (track.at(h.def.at[1]) - a), h.def.from * (track.w[track.index(a)] + 1) * (1 - 2 * Math.min(1, h.turn))); this.specks.add({ x: p.x, y: p.y + 0.3, z: p.z, vx: (Math.random() - 0.5) * 3, vz: 3, vy: 2 + Math.random() * 3, fall: 14, size: 0.24, life: 0.5, color: 0xffffff, kind: DROP, alpha: 0.8 }); } continue; }
       const { track } = race, a = track.at(h.def.at[0]), L = track.at(h.def.at[1]) - a, side = h.def.from, i = track.index(a + L / 2), p = track.point(a + L / 2, side * (track.w[i] + 7));
       for (let k = 0; k < 7; k++) { const q = track.point(a + Math.random() * L, -side * track.w[i] * (Math.random() * 1.6 - 0.6)), T = 0.75, y = track.landAt(p.x, p.z) + 3.2; this.specks.add({ x: p.x, y, z: p.z, vx: (q.x - p.x) / T, vz: (q.z - p.z) / T, vy: (q.y - y) / T + 11 * T, fall: 22, size: 0.42 * h.turn, life: T, color: 0xdaf3fa, kind: DROP, alpha: 0.75 }); }
     }
+  }
+  /** Sawdust and shavings that a fan drives across the road. */
+  private blow(track: Race['track'], def: { at: [number, number]; from: number }, power: number): void {
+    const a = track.at(def.at[0]), L = track.at(def.at[1]) - a;
+    for (let k = 0; k < 3; k++) { const s = a + Math.random() * L, i = track.index(s), p = track.point(s, def.from * (track.w[i] + 2)), v = -def.from * (24 + Math.random() * 14) * power, soft = Math.random() < 0.6; this.specks.add({ x: p.x, y: p.y + 0.3 + Math.random() * 3.2, z: p.z, vx: -track.tz[i] * v, vz: track.tx[i] * v, vy: (Math.random() - 0.4) * 2, size: soft ? 0.9 : 0.2, grow: soft ? 1.4 : 0, life: 0.62, color: soft ? 0xfff2d8 : 0xe8c48c, kind: soft ? PUFF : CRUMB, alpha: soft ? 0.3 : 0.95, spin: 9 }); }
   }
   /** Things that hang in the air around the camera and give the place some depth. */
   private air(dt: number, camera: THREE.Camera): void {
     if ((this.airTick -= dt) > 0) return;
     this.airTick = 0.07;
+    for (const [sx, sy, sz] of this.world.steam) if (Math.hypot(sx - camera.position.x, sz - camera.position.z) < 130) this.specks.add({ x: sx + (Math.random() - 0.5) * 6, y: sy, z: sz + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 0.9, vy: 4 + Math.random() * 2, vz: (Math.random() - 0.5) * 0.9, size: 2.4, grow: 2, life: 3.2, color: 0xffffff, alpha: 0.6, kind: PUFF });
     const { air } = this.world.theme, p = camera.position, d = new THREE.Vector3(); camera.getWorldDirection(d);
     const x = p.x + d.x * 22 + (Math.random() - 0.5) * 44, z = p.z + d.z * 22 + (Math.random() - 0.5) * 44, y = this.world.track.landAt(x, z) + 1 + Math.random() * 12, v = (): number => (Math.random() - 0.5) * 1.2;
     if (air === 'dust') this.specks.add({ x, y, z, vx: v(), vy: 0.2, vz: v(), size: 0.09, life: 4, color: 0xfff0c8, kind: GLOW, alpha: 0.8, bright: 0.8 });
     else if (air === 'pollen') this.specks.add({ x, y, z, vx: 1.2 + v(), vy: 0.2, vz: v(), size: 0.13, life: 4, color: 0xffffe0, kind: GLOW, alpha: 0.8, bright: 0.4 });
+    else if (air === 'sand') this.specks.add({ x, y: Math.max(y, 0) * 0.6 + 0.4, z, vx: 3.4 + v(), vy: 0.1, vz: 1 + v(), size: 0.08, life: 3, color: 0xfff2d0, kind: GLOW, alpha: 0.75, bright: 0.4 });
+    else if (air === 'shavings') this.specks.add({ x, y, z, vx: v(), vy: -0.3, vz: v(), size: 0.1, life: 4, color: 0xffe2b0, kind: GLOW, alpha: 0.8, bright: 0.7 });
     else if (air === 'bubble') this.specks.add({ x, y: Math.max(y, 0) - 1, z, vx: v(), vy: 0.9, vz: v(), size: 0.3 + Math.random() * 0.9, life: 5, color: 0xf4feff, kind: BUBBLE, alpha: 0.7 });
     else this.specks.add({ x, y, z, vx: v(), vy: 0.15, vz: v(), size: 0.1, life: 4, color: 0xffcf8a, kind: GLOW, alpha: 0.9, bright: 0.9 });
   }
@@ -186,12 +205,14 @@ export class Stage {
 export class Chase {
   readonly camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700);
   private at = new THREE.Vector3(); private aim = new THREE.Vector3(); private yaw = 0; private fov = 62; private shake = 0; private turn = 0; private lift = 0; private fresh = true;
+  /** 0 to 1: how much of an upright phone this is. The road ahead is then seen from further back and higher up. */
+  tall = 0;
   /** 0 to 1: how hard the picture should rush past. */
   rush = 0;
   constructor(private world: World) {}
   cut(): void { this.fresh = true; }
   jolt(n: number): void { this.shake = Math.max(this.shake, n); }
-  resize(w: number, h: number): void { this.camera.aspect = w / h; }
+  resize(w: number, h: number): void { this.camera.aspect = w / h; this.tall = clamp((1 - w / h) / 0.4); }
 
   follow(c: Car, p: Pose, dt: number, calm: boolean): void {
     const { camera: cam, world } = this, back = c.input.back && !c.done, v = Math.hypot(c.vx, c.vz), hot = c.boost > 0 || c.cork > 0;
@@ -200,11 +221,11 @@ export class Chase {
     if (this.fresh) { this.yaw = way; this.turn = 0; }
     this.yaw += wrap(way - this.yaw) * ease(c.spin > 0 ? 1.2 : 6.5, dt);
     if (c.done) this.turn += dt * 0.35; else this.turn = 0;
-    const a = this.yaw + this.turn + (back ? Math.PI : 0), far = (c.done ? 8.6 : 7.1) + (hot ? 1.0 : 0), up = 3.35 + (c.air > 0.3 ? 0.7 : 0);
+    const a = this.yaw + this.turn + (back ? Math.PI : 0), tall = this.tall, far = (c.done ? 8.6 : 7.1) + (hot ? 1.0 : 0) + tall * 1.9, up = 3.35 + (c.air > 0.3 ? 0.7 : 0) + tall * 1.5, ahead = 5 + tall * 4;
     this.lift = this.fresh ? p.y : lerp(this.lift, p.y, ease(c.grounded ? 12 : 7, dt));
     const x = p.x - Math.sin(a) * far, z = p.z - Math.cos(a) * far, y = Math.max(this.lift + up, world.track.landAt(x, z) + 1.6);
     const k = this.fresh ? 1 : ease(18, dt); this.at.set(lerp(this.at.x, x, k), lerp(this.at.y, y, this.fresh ? 1 : ease(10, dt)), lerp(this.at.z, z, k));
-    this.aim.set(p.x + Math.sin(a) * 5, this.lift + 1.15, p.z + Math.cos(a) * 5);
+    this.aim.set(p.x + Math.sin(a) * ahead, this.lift + 1.15, p.z + Math.cos(a) * ahead);
     this.shake *= Math.exp(-7 * dt); const s = calm ? 0 : this.shake * 0.16;
     cam.position.copy(this.at); if (s > 0.002) cam.position.add({ x: (Math.random() - 0.5) * s, y: (Math.random() - 0.5) * s, z: (Math.random() - 0.5) * s } as THREE.Vector3);
     cam.up.set(0, 1, 0); cam.lookAt(this.aim); if (!calm) cam.rotateZ(c.steer * 0.018 * clamp(v / 25));
@@ -221,8 +242,8 @@ export class Chase {
   }
   /** Down from high above to the car on the grid, `t` from 0 to 1. */
   arrive(p: Pose, t: number): void {
-    const e = 1 - (1 - t) ** 3, a = p.yaw + (1 - e) * 2.4, far = lerp(34, 7.1, e), { camera: c } = this;
-    c.position.set(p.x - Math.sin(a) * far, p.y + lerp(20, 3.35, e), p.z - Math.cos(a) * far); c.up.set(0, 1, 0); c.lookAt(p.x + Math.sin(p.yaw) * 5 * e, p.y + 1.15, p.z + Math.cos(p.yaw) * 5 * e); this.lens(60); this.rush = 0; this.fresh = true;
+    const e = 1 - (1 - t) ** 3, a = p.yaw + (1 - e) * 2.4, far = lerp(34, 7.1 + this.tall * 1.9, e), reach = 5 + this.tall * 4, { camera: c } = this;
+    c.position.set(p.x - Math.sin(a) * far, p.y + lerp(20, 3.35 + this.tall * 1.5, e), p.z - Math.cos(a) * far); c.up.set(0, 1, 0); c.lookAt(p.x + Math.sin(p.yaw) * reach * e, p.y + 1.15, p.z + Math.cos(p.yaw) * reach * e); this.lens(60); this.rush = 0; this.fresh = true;
   }
 
   /** Cameras standing along the road, for the menu and the demo. */

@@ -2,7 +2,7 @@
 
 ![Toy cars racing across a breakfast table](public/share.jpg)
 
-A toy car racing game for the browser. Eight tiny cars race through giant everyday places: a breakfast table, a back garden, a bath and a sewing table at night. It runs on computers, phones and tablets, with keyboard, touch or gamepad. There is nothing to install and no account to make.
+A toy car racing game for the browser. Eight tiny cars race through giant everyday places: a breakfast table, a back garden, a bath, a sewing table at night, a picnic beach and a workshop bench. It runs on computers, phones and tablets, with keyboard, touch or gamepad. There is nothing to install and no account to make.
 
 ## Play it on your computer
 
@@ -19,7 +19,7 @@ Then open the address it prints, normally `http://localhost:5173`.
 
 | | Keyboard | Touch | Gamepad |
 |---|---|---|---|
-| Steer | Left and right arrows, or A and D | Slide your left thumb | Left stick |
+| Steer | Left and right arrows, or A and D | Two arrow buttons, or choose sliding a thumb or tilting in the settings | Left stick |
 | Go | Up arrow or W | By itself | A or right trigger |
 | Brake and reverse | Down arrow or S | Brake | B or left trigger |
 | Hop and drift | Space or Shift | Hold Drift | Either shoulder button |
@@ -28,13 +28,14 @@ Then open the address it prints, normally `http://localhost:5173`.
 | Pause | Escape or P | Pause button | Menu |
 
 - **Drift:** hold drift while turning. The sparks go blue, orange and pink, and letting go gives a longer boost each time.
+- **On a phone:** the car follows the bends by itself, and you move it left and right across the road. Hold Drift all through a bend and the boost comes at the end. "Steering help" in the settings changes this.
 - **Crumbs:** each one makes you a little faster, up to ten. Falling off or being hit costs some.
 - **Sweets:** drive through one to get an item. Cars further back get stronger ones.
 - **Ramps:** tap drift as you leave one for a trick, and land with a boost.
 - **Start:** press go just after the 1 appears for a flying start. Hold it from the beginning and the motor stalls.
 - **Slipstream:** stay close behind another car and it pulls you along.
 
-There are three ways to play: a single **race** against seven rivals, the **Crumb Cup** over all four tracks, and a **time trial** against a ghost of your best drive. Three speeds (Stroll, Dash and Rocket) set how fast the cars and how sharp the rivals are.
+There are three ways to play: a single **race** against seven rivals, a **cup** and a **time trial**. The Crumb Cup runs over four tracks and the Grand Tour over all six. In a time trial you chase the pale car of the track's champion for a copper, silver and golden teaspoon, along with a ghost of your own best drive. Three speeds (Stroll, Dash and Rocket) set how fast the cars and how sharp the rivals are.
 
 Results, best times and settings are kept in the player's own browser. Nothing is sent anywhere.
 
@@ -52,7 +53,7 @@ Every change to `main` is then published by itself. To use your own domain, open
 
 ```bash
 npm run build   # checks the types and builds the game into dist/
-npm test        # drives whole races without graphics, in about 15 seconds
+npm test        # drives whole races without graphics, in about 25 seconds
 ```
 
 | Where | What |
@@ -64,6 +65,6 @@ npm test        # drives whole races without graphics, in about 15 seconds
 | `src/game.ts` | Ties these together, frame by frame |
 | `scripts/` | Retakes the menu pictures, the share picture and the icon |
 
-A track is a list of points in `src/sim/tracks.ts`. The tests check that a new one can be driven, is wide enough and has no corners too tight to take.
+A track is a list of points in `src/sim/tracks.ts`. The tests check that a new one can be driven, is wide enough and has no corners too tight to take. How it looks is a theme in `src/view/`: `workshop.ts` and `beach.ts` are good examples to copy. Its champion goes into `src/sim/champions.ts`.
 
 `NOTES.md` has the reasons behind the main choices.

@@ -10,7 +10,9 @@ export interface Obstacle { def: Hazard; x: number; y: number; z: number; r: num
   /** For rolling things the angle rolled, for stomping ones the height above the road, for sprays how strong. */
   turn: number; lat: number; s: number; down: boolean; yaw: number }
 
-export interface RaceOptions { track: Track; pace: PaceId; you: RacerId | null; rivals: number; laps?: number; seed?: number; items?: boolean; grid?: RacerId[]; alone?: boolean }
+export interface RaceOptions { track: Track; pace: PaceId; you: RacerId | null; rivals: number; laps?: number; seed?: number; items?: boolean; grid?: RacerId[]; alone?: boolean;
+  /** How fast a car driving by itself goes, as a part of full speed. Without it, rivals keep an eye on the player. */
+  pull?: number }
 const GO = 3.4;
 
 export class Race {
@@ -47,7 +49,7 @@ export class Race {
       this.cars.push(car); this.revs.push(0);
     });
     // Alone against the clock there are no sweets to pick up, but three sugar cubes to spend well.
-    if (options.alone && this.you) { this.you.item = 'sugar3'; this.you.count = 3; }
+    if (options.alone) for (const c of this.cars) { c.item = 'sugar3'; c.count = 3; }
     const put = (s: number, lat: number): Pickup => { const p = track.point(s, lat); return { x: p.x, y: p.y + track.ramp(s, lat), z: p.z, s: (s + track.length) % track.length, lat, i: p.i, off: 0 }; };
     if (this.items) for (const b of track.def.boxes) { const s = track.at(b), w = track.w[track.index(s)] * 0.72; for (let k = -2; k <= 2; k++) this.boxes.push(put(s, (k / 2) * w)); }
     for (const [from, to, a, b] of track.def.crumbs) {
@@ -74,7 +76,7 @@ export class Race {
     const racing = this.time >= 0;
     for (const car of this.cars) {
       if (!car.human || car.done) think(this, car, dt);
-      if (racing) this.usage(car, dt);
+      if (racing) { this.usage(car, dt); this.carry(car, dt); }
       car.step(dt, this.track, racing, (k, n) => this.tell(car, k, n));
     }
     for (let i = 0; i < this.cars.length; i++) for (let j = i + 1; j < this.cars.length; j++) {
@@ -118,6 +120,13 @@ export class Race {
         if (Math.abs(d) < 2.6 && Math.abs(c.spot.lat - lat) < 2.2) { if (c.boost < 0.6) this.tell(c, 'pad'); c.give(0.95, 1.1); }
       }
     }
+  }
+
+  /** A belt moves whatever stands on it. */
+  private carry(c: Car, dt: number): void {
+    const { track } = this;
+    if (!c.grounded || c.lost) return;
+    for (const b of track.def.belts ?? []) if (c.spot.lat > b.lat[0] && c.spot.lat < b.lat[1] && track.within(c.spot.s, b.at) >= 0) { const i = c.spot.i; c.x += track.tx[i] * b.speed * dt; c.z += track.tz[i] * b.speed * dt; }
   }
 
   private usage(c: Car, dt: number): void {
@@ -240,7 +249,7 @@ export class Race {
     this.over = this.cars.every((c) => c.done);
     const pace = PACES[this.options.pace], you = this.you, ref = you && !you.done ? you.run : order.find((c) => !c.done)?.run ?? 0;
     // Rivals ease off a little when far ahead of the player and hurry a little when far behind.
-    for (const c of this.cars) c.pull = c.human ? 1 : c.done ? 0.8 : pace.rivals * (1 - clamp((c.run - ref - (4 - c.id) * 9) / 110, -0.6, 1) * pace.elastic);
+    for (const c of this.cars) c.pull = c.human ? 1 : this.options.pull ? this.options.pull : c.done ? 0.8 : pace.rivals * (1 - clamp((c.run - ref - (4 - c.id) * 9) / 110, -0.6, 1) * pace.elastic);
   }
 
   /** Staying right behind someone for a moment pulls you along. */
