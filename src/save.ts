@@ -21,7 +21,7 @@ export interface Saved {
 }
 const KEY = 'crumb-rally';
 const asks = (q: string): boolean => typeof matchMedia !== 'undefined' && matchMedia(q).matches;
-const fresh = (): Saved => ({ racer: 'pim', track: 'breakfast', pace: 'stroll', cup: 'crumb', aid: asks('(pointer: coarse)') ? 'lots' : 'some', wheel: 'thumb', buzz: true, sounds: 0.8, music: 0.6, quality: 'auto', calm: asks('(prefers-reduced-motion: reduce)'), step: 0, places: {}, cups: {}, records: {}, seen: false });
+const fresh = (): Saved => ({ racer: 'pim', track: 'breakfast', pace: 'stroll', cup: 'crumb', aid: asks('(pointer: coarse)') ? 'lots' : 'some', wheel: 'arrows', buzz: true, sounds: 0.8, music: 0.6, quality: 'auto', calm: asks('(prefers-reduced-motion: reduce)'), step: 0, places: {}, cups: {}, records: {}, seen: false });
 
 function load(): Saved {
   try {

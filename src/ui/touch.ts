@@ -5,10 +5,7 @@ import { h } from './dom';
 /** How far the thumb slides for all of the wheel, in pixels. Wide enough that a shaky thumb is still a steady hand. */
 const reach = (): number => Math.min(88, Math.max(56, innerWidth * 0.15));
 
-/**
- * Everything a finger can do during a race. The whole screen steers, wherever the thumb lands, so nobody has to
- * look for the wheel; the buttons lie on top of it.
- */
+/** Everything a finger can do during a race. The steering lies under the buttons and takes every touch they leave. */
 export function pads(root: HTMLElement, c: Controls): void {
   // Long presses select text and open menus, and sliding in from the edge goes back a page. None of that while driving.
   root.addEventListener('touchstart', (e) => { if (!(e.target as Element).closest('.pause')) e.preventDefault(); }, { passive: false });
@@ -51,15 +48,16 @@ function slider(zone: HTMLElement, c: Controls): void {
   zone.addEventListener('pointerdown', start); zone.addEventListener('pointermove', move); zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
 }
 
-/** Two big arrows. The thumb may slide from one to the other without letting go. */
+/** Two big arrows. The thumb may slide from one to the other, and a second finger takes over from the first. */
 function arrows(zone: HTMLElement, c: Controls): void {
   const both = [-1, 1].map((s) => h('div', { class: `arrow ${s < 0 ? 'to-left' : 'to-right'}` }, h('i', {}))), pair = h('div', { class: 'pair' }, ...both); zone.append(pair);
-  let id = -1;
-  const set = (v: number): void => { c.touch.key = v; both.forEach((b, i) => b.classList.toggle('on', v === (i ? 1 : -1))); };
+  const down = new Map<number, number>();
+  const set = (): void => { const v = [...down.values()].at(-1) ?? 0; c.touch.key = v; both.forEach((b, i) => b.classList.toggle('on', v === (i ? 1 : -1))); };
   const side = (e: PointerEvent): number => { const r = pair.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
-  zone.addEventListener('pointerdown', (e) => { const r = pair.getBoundingClientRect(); if (id >= 0 || e.clientX > r.right + 30 || e.clientY < r.top - 60) return; id = e.pointerId; zone.setPointerCapture(id); set(side(e)); });
-  zone.addEventListener('pointermove', (e) => { if (e.pointerId === id) set(side(e)); });
-  for (const k of ['pointerup', 'pointercancel'] as const) zone.addEventListener(k, (e) => { if (e.pointerId === id) { id = -1; set(0); } });
+  // A press beside or above the arrows counts too: nobody looks at their thumb while driving.
+  zone.addEventListener('pointerdown', (e) => { const r = pair.getBoundingClientRect(); if (e.clientX > r.right + 30 || e.clientY < Math.min(r.top - 60, innerHeight * 0.45)) return; zone.setPointerCapture(e.pointerId); down.set(e.pointerId, side(e)); set(); });
+  zone.addEventListener('pointermove', (e) => { if (down.has(e.pointerId)) { down.set(e.pointerId, side(e)); set(); } });
+  for (const k of ['pointerup', 'pointercancel'] as const) zone.addEventListener(k, (e) => { if (down.delete(e.pointerId)) set(); });
 }
 
 function hold(cls: string, text: string, f: (on: boolean) => void): HTMLElement {
