@@ -20,7 +20,7 @@ Three games were suggested as inspiration: Re-Volt, Crash Bandicoot's racing gam
 - **Nothing may cover the road ahead.** Hints are one short line at the top, over the wall. Each one is shown once ever, and leaves as soon as the player does what it says. Big words such as "Last lap!" stand up there too.
 - **Touch cars drive forward by themselves**, because two thumbs are already busy with steering, drifting and items.
 - **Teaspoon times come from real drives.** The champion of each track is driven by the same code as the rivals, alone, at three levels of effort. Copper suits a careful drive, silver takes drifts and gold takes a clean, quick run. A test drives them again and compares the times.
-- **The Crumb Cup keeps its four tracks**, so prizes already won still mean the same. All six are in the Grand Tour.
+- **The Crumb Cup keeps its four tracks**, so prizes already won still mean the same. All seven are in the Grand Tour.
 - **Stroll is the first speed offered.** A beginner should finish in the middle of the field, and someone who drifts should win.
 
 ## How it works

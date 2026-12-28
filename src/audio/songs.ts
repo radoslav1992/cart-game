@@ -1,7 +1,7 @@
 import type { TrackId } from '../sim/tracks';
 
 /** Bars are split by "|", eight eighth-notes each. A dot is silence, a dash holds the note before it. */
-export interface Song { bpm: number; swing: number; voice: 'whistle' | 'squeezebox' | 'marimba' | 'clarinet' | 'ukulele' | 'brass'; chords: string[]; tune: string[]; bass: number[] }
+export interface Song { bpm: number; swing: number; voice: 'whistle' | 'squeezebox' | 'marimba' | 'clarinet' | 'ukulele' | 'brass' | 'chimes'; chords: string[]; tune: string[]; bass: number[] }
 const bars = (s: string): string[] => s.split('|').flatMap((b) => { const n = b.trim().split(/\s+/); if (n.length !== 8) throw new Error(`Bar with ${n.length} notes: ${b}`); return n; });
 
 export const SONGS: Record<TrackId, Song> = {
@@ -25,6 +25,10 @@ export const SONGS: Record<TrackId, Song> = {
     chords: 'C F G C C F G C Am F C G Am F G C'.split(' '),
     tune: bars(`E5 . . G5 . E5 C5 . | A4 . . C5 . A4 F4 . | B4 . D5 . G5 . F5 D5 | E5 - - . C5 - . . | G5 . . E5 . G5 C5 . | A5 . . F5 . C5 A4 . | G4 B4 D5 . F5 . D5 B4 | C5 - - . . . . . |
       A4 . C5 . E5 - . C5 | F5 . E5 . C5 - . A4 | G4 . C5 . E5 - . G5 | D5 - - . B4 . D5 . | E5 . C5 . A4 . C5 E5 | F5 . A5 . F5 . C5 . | G5 . F5 . D5 . B4 . | C5 - - . G4 . C5 .`) },
+  tree: { bpm: 126, swing: 0.16, voice: 'chimes', bass: [0, -1, 7, -1, 12, -1, 7, -1],
+    chords: 'F Dm Bb C F Dm Gm C Bb F Gm Dm Bb C F C'.split(' '),
+    tune: bars(`A4 . C5 F5 . C5 A4 . | D5 . F5 . A5 . F5 D5 | Bb4 . D5 F5 . D5 Bb4 . | G4 . C5 . E5 - - . | F5 . A5 . G5 F5 C5 . | D5 . A4 . F4 . A4 D5 | G4 Bb4 D5 . G5 . F5 D5 | E5 - - . C5 . . . |
+      D5 . F5 . Bb5 - F5 . | C5 . F5 . A5 - F5 . | Bb4 . D5 . G5 F5 D5 . | A4 - D5 - F5 - - . | F5 . D5 . Bb4 D5 F5 . | E5 . G5 . E5 C5 G4 . | A4 . C5 . F5 . E5 F5 | G5 - E5 - C5 - - .`) },
   workshop: { bpm: 138, swing: 0.22, voice: 'brass', bass: [0, -1, 7, -1, 0, -1, 7, 0],
     chords: 'Gm Gm Cm D Gm Eb D Gm Bb F Cm Gm Eb Cm D D'.split(' '),
     tune: bars(`G4 . Bb4 . D5 . Bb4 G4 | G4 . Bb4 . D5 - . . | C5 . Eb5 . G5 . Eb5 C5 | D5 - - . A4 . F#4 . | G4 . Bb4 . D5 . G5 . | Eb5 . G5 . Bb4 . Eb5 . | D5 C5 A4 . F#4 . A4 . | G4 - - . . . . . |

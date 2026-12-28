@@ -163,6 +163,7 @@ export class Sound {
   private lead(p: number, t: number, dur: number, voice: string, vol: number): void {
     const f = hertz(p), out = this.music;
     if (voice === 'marimba') { this.tone({ f0: f, dur: 0.42, gain: 0.3 * vol }, out, t); this.tone({ f0: f * 4, dur: 0.09, gain: 0.08 * vol }, out, t); this.tone({ type: 'triangle', f0: f * 2, dur: 0.16, gain: 0.05 * vol }, out, t); return; }
+    if (voice === 'chimes') { for (const [k, d, v] of [[1, 0.9, 0.2], [2.76, 0.4, 0.06], [5.4, 0.18, 0.035], [2, 0.6, 0.05]]) this.tone({ type: 'sine', f0: f * k, dur: d, gain: v * vol }, out, t); return; }
     if (voice === 'ukulele') { for (const [type, k, d, v] of [['triangle', 1, 0.5, 0.26], ['sawtooth', 1.003, 0.16, 0.05], ['sine', 2, 0.3, 0.09], ['sine', 3.01, 0.1, 0.05]] as [OscillatorType, number, number, number][]) this.tone({ type, f0: f * k, dur: d, gain: v * vol }, out, t); return; }
     const ctx = this.ctx!, g = ctx.createGain(), lp = ctx.createBiquadFilter(), v = ctx.createOscillator(), depth = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = voice === 'whistle' ? 5200 : voice === 'clarinet' ? 1700 : 2300;
     // Brass opens up as it is blown.

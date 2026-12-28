@@ -18,6 +18,7 @@ export const CHAMPIONS: Record<TrackId, Champion> = {
   sewing: { racer: 'juno', drives: [[1.05, 3, 130.03], [1.03, 3, 138.13], [0.98, 1, 144.28]] },
   beach: { racer: 'pim', drives: [[0.99, 2, 96.62], [0.97, 3, 101.03], [0.95, 4, 106.02]] },
   workshop: { racer: 'tuck', drives: [[1.04, 2, 119.7], [0.96, 4, 123.47], [1.01, 2, 128.57]] },
+  tree: { racer: 'moss', drives: [[1.09, 3, 114.13], [1.04, 3, 118.28], [1.01, 3, 124.18]] },
 };
 const cents = (t: number): number => Math.round(t * 100);
 /** Which teaspoon a time wins: 0 golden, 1 silver, 2 copper, 3 none. */

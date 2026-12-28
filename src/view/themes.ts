@@ -6,6 +6,7 @@ import { BATH, BREAKFAST, buttonProp, duck, GARDEN, SEWING, yarnBall } from './p
 import { mottle, painted, wrapped } from './textures';
 import { blobs, fill, glow, grad, planks, type Theme } from './theme';
 import { CHROME, CLOTH, CRUMB, GLOSS, MATTE, METAL, PAINT, SATIN, STONE, type Toy, WOOD } from './Toy';
+import { TREE_THEME } from './tree';
 import { WORKSHOP_THEME } from './workshop';
 
 const B = BREAKFAST, G = GARDEN, T = BATH, S = SEWING;
@@ -141,5 +142,5 @@ export const THEMES: Record<TrackId, Theme> = {
     obstacle: { needle: (t) => { t.cyl(0.34, 0.12, 9, 0xe4e7ea, { p: [0, 4.5, 0], f: METAL }, 14).cyl(1.5, 1.5, 7, 0xaeb5ba, { p: [0, 11.5, 0], f: METAL }, 24).box(4.2, 0.5, 4.2, 0xd5d9dc, { p: [0, 0.5, 0], f: METAL }, 0.2).cyl(0.3, 0.3, 8, 0xd5d9dc, { p: [1.4, 4.5, 0], f: METAL }, 10); }, spool: (t) => { t.cyl(1.9, 1.9, 5, 0x3f9fc6, { r: [0, 0, 0], f: CLOTH }, 28).puck(2.6, 0.8, 0xe2b679, { p: [0, 2.7, 0], f: WOOD }, 30).puck(2.6, 0.8, 0xe2b679, { p: [0, -2.7, 0], f: WOOD }, 30); }, yarn: (t) => yarnBall(t, 2.6, 0xf08a3c, [0, 0, 0]) },
     air: 'glow', flyer: 'moth', lamp: { at: [-36, 58, 24], color: 0xffb867, power: 2600 }, gate: [0x3b4a86, 0xf3c93f],
   },
-  beach: BEACH_THEME, workshop: WORKSHOP_THEME,
+  beach: BEACH_THEME, workshop: WORKSHOP_THEME, tree: TREE_THEME,
 };

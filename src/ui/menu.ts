@@ -59,7 +59,7 @@ export class Menu {
     this.cup = null; this.game.demo();
     const box = (cls: string, name: string, says: string, f: () => void, first = false): HTMLElement => h('button', { class: `box ${cls}`, type: 'button', 'data-first': first, onclick: this.click(f) }, h('span', { class: 'tray' }, h('span', {}, says)), h('span', { class: 'sleeve' }, h('b', {}, name)));
     this.put('title', null, h('h1', {}, h('span', {}, 'Crumb'), ' ', h('span', {}, 'Rally')), h('p', { class: 'line' }, 'Toy car racing, from breakfast to bedtime'),
-      h('nav', { class: 'boxes' }, box('red', 'Race', 'One track, seven rivals', () => this.garage('race'), true), box('blue', 'Cup', 'Four or six tracks, points for every place', () => this.garage('cup')), box('green', 'Time trial', 'Beat the champion for a teaspoon', () => this.garage('trial')),
+      h('nav', { class: 'boxes' }, box('red', 'Race', 'One track, seven rivals', () => this.garage('race'), true), box('blue', 'Cup', 'Four or seven tracks, points for every place', () => this.garage('cup')), box('green', 'Time trial', 'Beat the champion for a teaspoon', () => this.garage('trial')),
         h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.settings(() => this.lift(null))) }, 'Settings')));
   }
 
@@ -82,7 +82,7 @@ export class Menu {
   // ---- choosing a track and a speed
   private places(): void {
     const { mode } = this, best = h('p', { class: 'blurb' }), start = h('button', { class: 'go', type: 'button' }, mode === 'cup' ? 'Start the cup' : 'Start');
-    const cards = TRACK_IDS.map((id, i) => h('button', { class: `card ${id}`, type: 'button', 'data-first': mode !== 'cup' && id === saved.track, style: `--r:${[-1.6, 1.1, -0.8, 1.3, -1.1, 1.7][i]}deg`, onfocus: () => choose(id), onclick: () => choose(id) }, map(trackOf(id), 13), h('b', {}, TRACKS[id].name), mode === 'trial' && spoonOf(id, saved.records[id]?.time) < 3 && h('i', { class: `spoon small ${SPOONS[spoonOf(id, saved.records[id]?.time)]}`, 'aria-label': `${SPOONS[spoonOf(id, saved.records[id]?.time)]} teaspoon` })));
+    const cards = TRACK_IDS.map((id, i) => h('button', { class: `card ${id}`, type: 'button', 'data-first': mode !== 'cup' && id === saved.track, style: `--r:${[-1.6, 1.1, -0.8, 1.3, -1.1, 1.7, -0.5][i]}deg`, onfocus: () => choose(id), onclick: () => choose(id) }, map(trackOf(id), 13), h('b', {}, TRACKS[id].name), mode === 'trial' && spoonOf(id, saved.records[id]?.time) < 3 && h('i', { class: `spoon small ${SPOONS[spoonOf(id, saved.records[id]?.time)]}`, 'aria-label': `${SPOONS[spoonOf(id, saved.records[id]?.time)]} teaspoon` })));
     const speeds = (Object.keys(PACES) as PaceId[]).map((id) => h('button', { class: 'speed', type: 'button', 'data-first': mode === 'cup' && id === saved.pace, onclick: () => pace(id), onfocus: () => pace(id) }, h('b', {}, PACES[id].name), h('span', {}, PACES[id].blurb)));
     const note = (): void => {
       if (mode === 'cup') { const n = saved.cups[cupKey(saved.cup, saved.pace)], at = `Your best in the ${CUPS[saved.cup].name} at ${PACES[saved.pace].name}`; best.textContent = n ? (n <= 3 ? `${at}: the ${SPOONS[n - 1]} teaspoon.` : `${at}: ${nth(n)}.`) : 'The first three win a teaspoon: golden, silver or copper.'; return; }

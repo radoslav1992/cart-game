@@ -17,7 +17,7 @@ export interface Theme {
   kerb: [number, number]; kerbFinish: Finish;
   under: [color: number, finish: Finish];
   /** Small things standing along the border, in turn. */
-  border: { gap: number; build: ((t: Toy, r: Rand) => void)[]; lift?: number };
+  border: { gap: number; build: ((t: Toy, r: Rand) => void)[]; lift?: number; /** Glowing parts go bright and dim, one kind after the other. */ twinkle?: boolean };
   /** Posts and rail along bridges that have them. */
   post: (t: Toy) => void; rail: [color: number, finish: Finish, height: number];
   pier: (t: Toy, h: number, wet: boolean) => void;
@@ -38,7 +38,7 @@ export interface Theme {
   /** Blades along the road: how many, 1 being a lawn, and how green or yellow. */
   grass?: { many: number; hue: number };
   /** Light in the air: what drifts past. */
-  air: 'dust' | 'pollen' | 'bubble' | 'glow' | 'sand' | 'shavings';
+  air: 'dust' | 'pollen' | 'bubble' | 'glow' | 'sand' | 'shavings' | 'needles';
   lamp?: { at: [number, number, number]; color: number; power: number };
   gate: [number, number];
   /** What flies about. The bath has its bubbles. */

@@ -2,7 +2,7 @@
 
 ![Toy cars racing across a breakfast table](public/share.jpg)
 
-A toy car racing game for the browser. Eight tiny cars race through giant everyday places: a breakfast table, a back garden, a bath, a sewing table at night, a picnic beach and a workshop bench. It runs on computers, phones and tablets, with keyboard, touch or gamepad. There is nothing to install and no account to make.
+A toy car racing game for the browser. Eight tiny cars race through giant everyday places: a breakfast table, a back garden, a bath, a sewing table at night, a picnic beach, a workshop bench and the floor under a Christmas tree. It runs on computers, phones and tablets, with keyboard, touch or gamepad. There is nothing to install and no account to make.
 
 ## Play it on your computer
 
@@ -35,7 +35,7 @@ Then open the address it prints, normally `http://localhost:5173`.
 - **Start:** press go just after the 1 appears for a flying start. Hold it from the beginning and the motor stalls.
 - **Slipstream:** stay close behind another car and it pulls you along.
 
-There are three ways to play: a single **race** against seven rivals, a **cup** and a **time trial**. The Crumb Cup runs over four tracks and the Grand Tour over all six. In a time trial you chase the pale car of the track's champion for a copper, silver and golden teaspoon, along with a ghost of your own best drive. Three speeds (Stroll, Dash and Rocket) set how fast the cars and how sharp the rivals are.
+There are three ways to play: a single **race** against seven rivals, a **cup** and a **time trial**. The Crumb Cup runs over four tracks and the Grand Tour over all seven. In a time trial you chase the pale car of the track's champion for a copper, silver and golden teaspoon, along with a ghost of your own best drive. Three speeds (Stroll, Dash and Rocket) set how fast the cars and how sharp the rivals are.
 
 Results, best times and settings are kept in the player's own browser. Nothing is sent anywhere.
 
@@ -65,6 +65,6 @@ npm test        # drives whole races without graphics, in about 25 seconds
 | `src/game.ts` | Ties these together, frame by frame |
 | `scripts/` | Retakes the menu pictures, the share picture and the icon |
 
-A track is a list of points in `src/sim/tracks.ts`. The tests check that a new one can be driven, is wide enough and has no corners too tight to take. How it looks is a theme in `src/view/`: `workshop.ts` and `beach.ts` are good examples to copy. Its champion goes into `src/sim/champions.ts`.
+A track is a list of points in `src/sim/tracks.ts`. The tests check that a new one can be driven, is wide enough and has no corners too tight to take. How it looks is a theme in `src/view/`: `workshop.ts`, `beach.ts` and `tree.ts` are good examples to copy. Its champion goes into `src/sim/champions.ts`.
 
 `NOTES.md` has the reasons behind the main choices.
