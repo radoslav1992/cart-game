@@ -177,7 +177,7 @@ export class Menu {
       return h('div', { class: `row pick${all[now][1] ? ' long' : ''}` }, h('span', {}, name, all[now][1] ? says : null), h('div', { class: 'choice', role: 'group', 'aria-label': name }, ...list));
     };
     const aid = pick<Aid>('Steering help', saved.aid, { lots: ['Lots', 'Follows the bends. You move left and right across the road.'], some: ['Some', 'Only turns you away from the edge of the road.'], off: ['Off', 'You do all of the steering.'] }, (v) => { saved.aid = v; game.helpful(); });
-    const wheel = fine ? null : pick<Wheel>('Steer with', saved.wheel, { arrows: ['Arrows', 'Two big buttons on the left.'], thumb: ['Thumb', 'Slide anywhere on the screen.'], tilt: ['Tilt', 'Turn the phone like a wheel. Your thumb still works too.'] }, (v) => {
+    const wheel = fine ? null : pick<Wheel>('Steer with', saved.wheel, { arrows: ['Arrows', 'One under each thumb, with Drift between them.'], thumb: ['Thumb', 'Slide anywhere on the screen.'], tilt: ['Tilt', 'Turn the phone like a wheel. Your thumb still works too.'] }, (v) => {
       saved.wheel = v; this.hud?.wheel(); const { tilt } = game.controls; if (v !== 'tilt') { tilt.stop(); return; }
       void tilt.start().then((ok) => { if (!ok) wheel!.querySelector('small')!.textContent = 'This phone does not say how it is held. Your thumb still works.'; });
     });

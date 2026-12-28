@@ -19,7 +19,7 @@ Then open the address it prints, normally `http://localhost:5173`.
 
 | | Keyboard | Touch | Gamepad |
 |---|---|---|---|
-| Steer | Left and right arrows, or A and D | Two arrow buttons, or choose sliding a thumb or tilting in the settings | Left stick |
+| Steer | Left and right arrows, or A and D | An arrow under each thumb, with Drift between them. Sliding a thumb or tilting can be chosen in the settings | Left stick |
 | Go | Up arrow or W | By itself | A or right trigger |
 | Brake and reverse | Down arrow or S | Brake | B or left trigger |
 | Hop and drift | Space or Shift | Hold Drift | Either shoulder button |

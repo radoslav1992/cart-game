@@ -221,7 +221,7 @@ export class Chase {
     if (this.fresh) { this.yaw = way; this.turn = 0; }
     this.yaw += wrap(way - this.yaw) * ease(c.spin > 0 ? 1.2 : 6.5, dt);
     if (c.done) this.turn += dt * 0.35; else this.turn = 0;
-    const a = this.yaw + this.turn + (back ? Math.PI : 0), tall = this.tall, far = (c.done ? 8.6 : 7.1) + (hot ? 1.0 : 0) + tall * 1.9, up = 3.35 + (c.air > 0.3 ? 0.7 : 0) + tall * 1.5, ahead = 5 + tall * 4;
+    const a = this.yaw + this.turn + (back ? Math.PI : 0), tall = this.tall, far = (c.done ? 8.6 : 7.1) + (hot ? 1.0 : 0) + tall * 1.9, up = 3.35 + (c.air > 0.3 ? 0.7 : 0) + tall * 2.2, ahead = 5 + tall * 1.4;
     this.lift = this.fresh ? p.y : lerp(this.lift, p.y, ease(c.grounded ? 12 : 7, dt));
     const x = p.x - Math.sin(a) * far, z = p.z - Math.cos(a) * far, y = Math.max(this.lift + up, world.track.landAt(x, z) + 1.6);
     const k = this.fresh ? 1 : ease(18, dt); this.at.set(lerp(this.at.x, x, k), lerp(this.at.y, y, this.fresh ? 1 : ease(10, dt)), lerp(this.at.z, z, k));
@@ -242,8 +242,8 @@ export class Chase {
   }
   /** Down from high above to the car on the grid, `t` from 0 to 1. */
   arrive(p: Pose, t: number): void {
-    const e = 1 - (1 - t) ** 3, a = p.yaw + (1 - e) * 2.4, far = lerp(34, 7.1 + this.tall * 1.9, e), reach = 5 + this.tall * 4, { camera: c } = this;
-    c.position.set(p.x - Math.sin(a) * far, p.y + lerp(20, 3.35 + this.tall * 1.5, e), p.z - Math.cos(a) * far); c.up.set(0, 1, 0); c.lookAt(p.x + Math.sin(p.yaw) * reach * e, p.y + 1.15, p.z + Math.cos(p.yaw) * reach * e); this.lens(60); this.rush = 0; this.fresh = true;
+    const e = 1 - (1 - t) ** 3, a = p.yaw + (1 - e) * 2.4, far = lerp(34, 7.1 + this.tall * 1.9, e), reach = 5 + this.tall * 1.4, { camera: c } = this;
+    c.position.set(p.x - Math.sin(a) * far, p.y + lerp(20, 3.35 + this.tall * 2.2, e), p.z - Math.cos(a) * far); c.up.set(0, 1, 0); c.lookAt(p.x + Math.sin(p.yaw) * reach * e, p.y + 1.15, p.z + Math.cos(p.yaw) * reach * e); this.lens(60); this.rush = 0; this.fresh = true;
   }
 
   /** Cameras standing along the road, for the menu and the demo. */

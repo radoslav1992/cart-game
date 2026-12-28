@@ -48,15 +48,17 @@ function slider(zone: HTMLElement, c: Controls): void {
   zone.addEventListener('pointerdown', start); zone.addEventListener('pointermove', move); zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
 }
 
-/** Two big arrows. The thumb may slide from one to the other, and a second finger takes over from the first. */
+/** An arrow under each thumb. A finger stays with the side it came down on, and the latest one down wins. */
 function arrows(zone: HTMLElement, c: Controls): void {
-  const both = [-1, 1].map((s) => h('div', { class: `arrow ${s < 0 ? 'to-left' : 'to-right'}` }, h('i', {}))), pair = h('div', { class: 'pair' }, ...both); zone.append(pair);
+  const both = [-1, 1].map((s) => h('div', { class: `arrow ${s < 0 ? 'to-left' : 'to-right'}` }, h('i', {}))); zone.append(...both);
   const down = new Map<number, number>();
   const set = (): void => { const v = [...down.values()].at(-1) ?? 0; c.touch.key = v; both.forEach((b, i) => b.classList.toggle('on', v === (i ? 1 : -1))); };
-  const side = (e: PointerEvent): number => { const r = pair.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
-  // A press beside or above the arrows counts too: nobody looks at their thumb while driving.
-  zone.addEventListener('pointerdown', (e) => { const r = pair.getBoundingClientRect(); if (e.clientX > r.right + 30 || e.clientY < Math.min(r.top - 60, innerHeight * 0.45)) return; zone.setPointerCapture(e.pointerId); down.set(e.pointerId, side(e)); set(); });
-  zone.addEventListener('pointermove', (e) => { if (down.has(e.pointerId)) { down.set(e.pointerId, side(e)); set(); } });
+  // A press beside or above an arrow counts too: nobody looks at their thumbs while driving. Only the middle of the screen stays free.
+  const side = (e: PointerEvent): number => {
+    const [l, r] = both.map((b) => b.getBoundingClientRect()), slack = Math.min(48, (r.left - l.right) * 0.3);
+    return e.clientY < Math.min(l.top - 90, innerHeight * 0.45) ? 0 : e.clientX < l.right + slack ? -1 : e.clientX > r.left - slack ? 1 : 0;
+  };
+  zone.addEventListener('pointerdown', (e) => { const v = side(e); if (!v) return; zone.setPointerCapture(e.pointerId); down.set(e.pointerId, v); set(); });
   for (const k of ['pointerup', 'pointercancel'] as const) zone.addEventListener(k, (e) => { if (down.delete(e.pointerId)) set(); });
 }
 

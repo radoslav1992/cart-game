@@ -1,6 +1,6 @@
 import type { Game } from '../game';
 import type { Controls } from '../input';
-import { saved } from '../save';
+import { save, saved } from '../save';
 import type { Car } from '../sim/car';
 import { ITEMS, RACERS, type ItemId } from '../sim/config';
 import type { Race } from '../sim/race';
@@ -18,7 +18,7 @@ export class Hud {
   private place = h('div', { class: 'place' }); private lap = h('div', { class: 'lap' }); private goal = h('div', { class: 'goal' }); private gapFor = 0; private pale: SVGElement[] = []; private clock = h('div', { class: 'clock' });
   private itemImg = h('img', { alt: '', width: 256, height: 256 }); private count = h('b', {}); private item = h('button', { class: 'item', type: 'button', tabindex: -1, 'aria-label': 'Use item' }, this.itemImg, this.count);
   private crumbs = h('div', { class: 'crumbs', 'aria-hidden': 'true' }); private big = h('div', { class: 'big', role: 'status' }); private hint = h('div', { class: 'hint', role: 'status' }); private warn = h('div', { class: 'warn' }, h('img', { src: picture('item-wasp'), alt: 'A wasp is chasing you', width: 256, height: 256 }));
-  private dots: SVGElement[] = []; private written = new Map<HTMLElement, string>(); private spin = 0; private bigFor = 0; private hintFor = 0; private lastItem: string | null = null; private told = new Set<string>(); private wrongTick = 0;
+  private dots: SVGElement[] = []; private written = new Map<HTMLElement, string>(); private spin = 0; private bigFor = 0; private hintFor = 0; private hinted = ''; private rest = 0; private lastItem: string | null = null; private wrongTick = 0;
 
   constructor(race: Race, you: Car, private trial: boolean, private controls: Controls, private tick: (s: 'tick' | 'wrong' | 'buzz') => void, pause: () => void) {
     const m = map(race.track, 9);
@@ -39,7 +39,12 @@ export class Hud {
   wheel(): void { if (TOUCH) wheel(this.root, this.controls); }
   private write(e: HTMLElement, html: string): boolean { if (this.written.get(e) === html) return false; this.written.set(e, html); e.innerHTML = html; return true; }
   say(text: string, seconds = 1.3, cls = ''): void { this.big.className = 'big'; void this.big.offsetWidth; this.big.className = `big on ${cls}`; this.written.delete(this.big); this.write(this.big, text); this.bigFor = seconds; }
-  tell(id: string, text: string, seconds = 5): void { if (this.told.has(id)) return; this.told.add(id); this.write(this.hint, text); this.hint.classList.add('on'); this.hintFor = seconds; }
+  /** One short line, away from the road. It never talks over the big words, comes once and leaves early when `done(id)` says so. */
+  private tell(id: string, text: string, seconds = 3): void {
+    if (this.hinted || this.rest > 0 || this.bigFor > 0 && id !== 'start' || saved.told.includes(id)) return;
+    save({ told: [...saved.told, id] }); this.hinted = id; this.hintFor = seconds; this.write(this.hint, text); this.hint.classList.add('on');
+  }
+  private done(id: string): void { if (this.hinted === id) this.hintFor = Math.min(this.hintFor, 0.3); }
 
   /** Time trials: the teaspoon to win, its time, and how far you are behind or ahead of the pale car. */
   private chase(game: Game, dt: number): void {
@@ -72,7 +77,7 @@ export class Hud {
       if (e.kind === 'lap') this.say(`Lap ${you.lap + 1}<small>${clock(e.n)}</small>`); else if (e.kind === 'last') this.say(`Last lap!<small>${clock(e.n)}</small>`, 1.8);
       else if (e.kind === 'finish') this.say(this.trial ? clock(you.time) : `${you.rank}<sup>${ending(you.rank)}</sup>`, 2.6, 'count');
       else if (e.kind === 'boost' && race.time < 0.1) this.say('Flying start!', 1.2); else if (e.kind === 'stall') this.say('Too early!', 1.2);
-      else if (e.kind === 'back' && !this.trial) this.tell('back', 'You lost three crumbs in the fall', 2.5);
+      else if (e.kind === 'drift') this.done('drift'); else if (e.kind === 'use') this.done('item'); else if (e.kind === 'trick') this.done('ramp');
     }
     if (you.wrong > 0.9 && !you.done) { if ((this.wrongTick -= dt) < 0) { this.wrongTick = 1.6; this.say('Wrong way', 1.4); this.tick('wrong'); } } else this.wrongTick = 0;
     const wasp = race.things.find((t) => t.kind === 'wasp' && t.target === you.id), near = wasp ? Math.hypot(wasp.x - you.x, wasp.z - you.z) : 1e9;
@@ -80,14 +85,15 @@ export class Hud {
     this.root.classList.toggle('over', you.done);
 
     if (!saved.seen && !you.done) {
-      const t = race.time;
-      if (t > -3.2 && t < -1) this.tell('start', touch ? { thumb: 'Slide your thumb left and right to move across the road.', arrows: 'Hold an arrow to move across the road.', tilt: 'Turn the phone like a wheel to move across the road.' }[saved.wheel === 'tilt' && !this.controls.tilt.on ? 'thumb' : saved.wheel] : 'Drive with <kbd>↑</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>D</kbd>. Go just after “1” for a flying start.', 4.2);
-      if (t > 6 && !this.hintFor) this.tell('drift', touch ? (saved.aid === 'lots' ? 'Hold Drift all the way through a bend. The longer the bend, the bigger the boost at the end.' : 'In a bend, hold Drift and keep steering. Let go when the sparks change colour.') : 'In a bend, hold <kbd>Space</kbd> and keep steering. Let go when the sparks change colour.', 7);
-      if (you.item && !you.roulette) this.tell('item', `${touch ? 'Tap the sweet to use it' : 'Press <kbd>E</kbd> to use it'}. ${ITEMS[you.item].name}: ${ITEMS[you.item].does.toLowerCase()}.`, 6);
-      if (you.crumbs >= 3 && !this.hintFor) this.tell('crumbs', 'Every crumb you carry makes you a little faster. You can hold ten.', 5);
-      if (you.lap >= 1 && !this.hintFor) this.tell('ramp', touch ? 'Tap Drift as you leave a ramp for a trick and a boost.' : 'Tap <kbd>Space</kbd> as you leave a ramp for a trick and a boost.', 6);
+      const t = race.time, key = (k: string): string => `<kbd>${k}</kbd>`;
+      if (t > -3.2 && t < -0.6) this.tell('start', touch ? { thumb: 'Slide your thumb to steer', arrows: 'Hold an arrow to steer', tilt: 'Turn the phone to steer' }[saved.wheel === 'tilt' && !this.controls.tilt.on ? 'thumb' : saved.wheel] : `Drive with ${key('↑')} ${key('←')} ${key('→')} or ${key('W')} ${key('A')} ${key('D')}`);
+      if (you.item && !you.roulette) this.tell('item', touch ? 'Tap the sweet to use it' : `Press ${key('E')} to use the sweet`);
+      if (t > 6) this.tell('drift', touch ? 'Hold Drift in a bend for a boost' : `Hold ${key('Space')} in a bend for a boost`);
+      if (you.crumbs >= 3) this.tell('crumbs', 'Crumbs make you faster');
+      if (you.lap >= 1) this.tell('ramp', touch ? 'Tap Drift on a ramp for a trick' : `Tap ${key('Space')} on a ramp for a trick`);
     }
     if (this.bigFor > 0 && (this.bigFor -= dt) <= 0) this.big.classList.remove('on');
-    if (this.hintFor > 0 && (this.hintFor -= dt) <= 0) { this.hintFor = 0; this.hint.classList.remove('on'); }
+    if (this.rest > 0) this.rest -= dt;
+    if (this.hinted && ((this.hintFor -= dt) <= 0 || this.bigFor > 0 && race.time > 0)) { this.hinted = ''; this.rest = 9; this.hint.classList.remove('on'); }
   }
 }
