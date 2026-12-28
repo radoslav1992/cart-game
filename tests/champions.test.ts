@@ -32,6 +32,6 @@ it('your own drive is written down from the start signal to the line', () => {
 });
 it('the cups hold known tracks once, and keep their prizes apart', () => {
   for (const c of Object.values(CUPS)) { expect(new Set(c.tracks).size).toBe(c.tracks.length); for (const t of c.tracks) expect(TRACK_IDS).toContain(t); }
-  expect(CUPS.crumb.tracks).toHaveLength(4); expect(CUPS.grand.tracks).toHaveLength(6);
+  expect(CUPS.crumb.tracks).toHaveLength(4); expect(CUPS.grand.tracks).toHaveLength(TRACK_IDS.length);
   const keys = (['crumb', 'grand'] as const).flatMap((c) => (Object.keys(PACES) as (keyof typeof PACES)[]).map((p) => cupKey(c, p))); expect(new Set(keys).size).toBe(6); expect(cupKey('crumb', 'dash')).toBe('dash');
 });

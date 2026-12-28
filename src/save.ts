@@ -18,10 +18,12 @@ export interface Saved {
   places: Record<string, number>; cups: Record<string, number>;
   records: Partial<Record<TrackId, Record_>>;
   seen: boolean;
+  /** Hints that were shown already. Each one comes once. */
+  told: string[];
 }
 const KEY = 'crumb-rally';
 const asks = (q: string): boolean => typeof matchMedia !== 'undefined' && matchMedia(q).matches;
-const fresh = (): Saved => ({ racer: 'pim', track: 'breakfast', pace: 'stroll', cup: 'crumb', aid: asks('(pointer: coarse)') ? 'lots' : 'some', wheel: 'arrows', buzz: true, sounds: 0.8, music: 0.6, quality: 'auto', calm: asks('(prefers-reduced-motion: reduce)'), step: 0, places: {}, cups: {}, records: {}, seen: false });
+const fresh = (): Saved => ({ racer: 'pim', track: 'breakfast', pace: 'stroll', cup: 'crumb', aid: asks('(pointer: coarse)') ? 'lots' : 'some', wheel: 'arrows', buzz: true, sounds: 0.8, music: 0.6, quality: 'auto', calm: asks('(prefers-reduced-motion: reduce)'), step: 0, places: {}, cups: {}, records: {}, seen: false, told: [] });
 
 function load(): Saved {
   try {

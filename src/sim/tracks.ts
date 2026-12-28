@@ -3,7 +3,7 @@ import type { Place, TrackDef } from './track';
 const P = (x: number, z: number, more: Partial<Place> = {}): Place => ({ x, z, ...more });
 const hills = (x: number, z: number, a: number, k: number): number => a * (Math.sin(x * k + 1.3) * Math.cos(z * k * 1.17 + 0.4) + 0.5 * Math.sin(x * k * 2.1 + z * k * 1.3));
 
-export type TrackId = 'breakfast' | 'garden' | 'bath' | 'sewing' | 'beach' | 'workshop';
+export type TrackId = 'breakfast' | 'garden' | 'bath' | 'sewing' | 'beach' | 'workshop' | 'tree';
 export const TRACKS: Record<TrackId, TrackDef & { blurb: string }> = {
   breakfast: {
     id: 'breakfast', name: 'Breakfast Table', blurb: 'Wide and friendly. Jump off the toast and mind the orange.', laps: 4, w: 7.4, side: 3.4,
@@ -105,11 +105,28 @@ export const TRACKS: Record<TrackId, TrackDef & { blurb: string }> = {
     crumbs: [[3.1, 4, 4, 4], [5.5, 6.4, 0, 0], [8.1, 9, 0, 0], [10.6, 11.4, 4, 4], [14, 14.9, 0, -3], [18.4, 19.4, -4, -4], [23.4, 25.4, 3.2, 3.2], [29.7, 30.5, -4, -4]],
     land: { x: 324, z: 268, height: () => 0 }, drop: 7,
   },
+  tree: {
+    id: 'tree', name: 'Under the Tree', blurb: 'Once round the Christmas tree and over the presents. Give way to the train.', w: 6.9, side: 3.2,
+    places: [
+      P(56, 98), P(8, 101), P(-42, 98), P(-92, 97), P(-128, 82), P(-134, 48, { y: 1 }), P(-108, 28, { y: 2 }), P(-68, 34, { y: 1 }), P(-34, 28), P(-20, -4, { y: -0.4 }),
+      P(-18, -46), P(-34, -84, { y: 1 }), P(-70, -100, { y: 2 }), P(-106, -84, { y: 4 }), P(-120, -46, { y: 7 }), P(-104, -14, { y: 9 }), P(-64, -5, { y: 10, w: 6.2 }), P(-20, -9, { y: 10, w: 6.2 }), P(24, -8, { y: 10, w: 6.2 }), P(60, 2, { y: 7 }),
+      P(88, 4, { y: 3 }), P(110, -16, { y: 2 }), P(100, -44, { y: 1 }), P(66, -48), P(34, -42), P(12, -64), P(28, -100), P(74, -106), P(118, -104, { y: 1 }), P(143, -74, { y: 2 }),
+      P(143, -28, { y: 3 }), P(140, 18, { y: 3 }), P(136, 60, { y: 2 }), P(108, 92, { y: 1 }),
+    ],
+    bridges: [{ at: [14.7, 17.6] }, { at: [17.6, 18.5], open: true }, { at: [18.5, 19.3] }], gaps: [[18.12, 18.42]],
+    ramps: [{ at: [17.86, 18.12], height: 1.8, look: 'ribbon' }, { at: [27.0, 27.25], height: 2.1, lat: [-6.9, 0], look: 'ribbon' }],
+    slicks: [{ at: [32.6, 33.3], lat: [-6.9, 0.8], kind: 'milk' }],
+    hazards: [{ kind: 'roll', at: 23.45, reach: 15, r: 3, every: 7, look: 'train' }, { kind: 'stomp', at: 10.7, lat: 2.6, r: 2.4, every: 3.2, look: 'bell' }, { kind: 'stomp', at: 11.35, lat: -2.6, r: 2.4, every: 3.9, look: 'bell' }, { kind: 'roll', at: 3.4, reach: 10, r: 2.8, every: 4.9, look: 'bauble' }, { kind: 'spray', at: [30.1, 31.3], from: 1, every: 5.8, look: 'snow' }],
+    pads: [[0.9, 0], [8.9, 0], [17.2, 0], [26.6, 3], [31.8, 0]],
+    boxes: [2.3, 7.2, 12.4, 16, 21.9, 26.2, 31.5],
+    crumbs: [[1.2, 2, -4, -4], [5.4, 6.4, 3, 3], [9.4, 10.4, 0, -3.5], [13, 14.2, 4, 0], [16.3, 17.1, 0, 0], [20.4, 21.2, -3, 3], [24.6, 25.6, 4, 4], [28.4, 29.4, 4, 4]],
+    land: { x: 330, z: 260, height: () => 0 }, drop: 7,
+  },
 };
 export const TRACK_IDS = Object.keys(TRACKS) as TrackId[];
 
 export type CupId = 'crumb' | 'grand';
 export const CUPS: Record<CupId, { name: string; blurb: string; tracks: TrackId[] }> = {
   crumb: { name: 'Crumb Cup', blurb: 'Four tracks round the house', tracks: TRACK_IDS.slice(0, 4) },
-  grand: { name: 'Grand Tour', blurb: 'All six, for the big prize', tracks: TRACK_IDS },
+  grand: { name: 'Grand Tour', blurb: 'All seven, for the big prize', tracks: TRACK_IDS },
 };

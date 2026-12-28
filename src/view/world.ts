@@ -8,9 +8,10 @@ import { PHONE } from './device';
 import { Crowd, Flock } from './life';
 import { patch, runs, sweep, type Runs } from './ribbon';
 import { LAMP, machine } from './props';
+import { fir, rails, TREE_AT } from './tree';
 import type { Surface, Theme } from './theme';
 import { THEMES } from './themes';
-import { CLOTH, CRUMB, GLOSS, MATTE, METAL, PAINT, SATIN, Toy, toyMesh, vinyl, WOOD, type Finish } from './Toy';
+import { CLOTH, CRUMB, GLOSS, MATTE, METAL, PAINT, SATIN, surfaced, Toy, toyMesh, vinyl, WOOD, type Finish } from './Toy';
 import { painted, waveTexture } from './textures';
 
 const col = new THREE.Color(), mat4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), eul = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), vec = new THREE.Vector3();
@@ -120,15 +121,22 @@ export class World {
       for (let k = 0; k < count; k++) { const s = (a + ((k + 0.5) / count) * (b - a)) * track.step, i = track.index(s), lat = side * (track.w[i] + (side < 0 ? track.left[i] : track.right[i]) + 0.75), p = track.point(s, lat); spots.push([p.x, track.landAt(p.x, p.z) + (border.lift ?? 0), p.z, p.yaw + (side < 0 ? Math.PI / 2 : -Math.PI / 2)]); }
     }
     border.build.forEach((build, v) => {
-      const t = new Toy(); build(t, rand);
+      const t = new Toy(), m = border.twinkle ? this.twinkle(v / border.build.length) : vinyl; build(t, rand);
       const geo = t.geometry(0.4), tiles = new Map<string, THREE.Matrix4[]>();
       spots.filter((_, k) => k % border.build.length === v).forEach(([x, y, z, yaw]) => {
         const s = rand.in(0.9, 1.1), key = `${Math.floor(x / 64)},${Math.floor(z / 64)}`;
         (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(new THREE.Matrix4().compose(vec.set(x, y, z), quat.setFromEuler(eul.set(rand.in(-0.06, 0.06), yaw + rand.in(-0.15, 0.15), rand.in(-0.06, 0.06))), one.clone().multiplyScalar(s)));
       });
-      for (const list of tiles.values()) { const mesh = new THREE.InstancedMesh(geo, vinyl, list.length); list.forEach((q, k) => mesh.setMatrixAt(k, q)); mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.scene.add(mesh); this.row.push(mesh); this.garbage.push(() => mesh.dispose()); }
+      for (const list of tiles.values()) { const mesh = new THREE.InstancedMesh(geo, m, list.length); list.forEach((q, k) => mesh.setMatrixAt(k, q)); mesh.castShadow = !border.twinkle; mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.scene.add(mesh); if (!border.twinkle) this.row.push(mesh); this.garbage.push(() => mesh.dispose()); }
       this.garbage.push(() => geo.dispose());
     });
+  }
+
+  /** The shared material, with glowing parts that come and go. `at` from 0 to 1 says when. */
+  private twinkle(at: number): THREE.Material {
+    const m = surfaced(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 })), plain = m.onBeforeCompile;
+    m.onBeforeCompile = (s, r) => { plain.call(m, s, r); s.uniforms.time = this.clock; s.uniforms.turn = { value: at * 6.283 }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float time, turn;').replace('* vFinish.z;', '* vFinish.z * (.2 + 1.05 * smoothstep(-.3, .7, sin(time * 1.9 - turn)));'); };
+    this.garbage.push(() => m.dispose()); return m;
   }
 
   private bridges(): void {
@@ -252,11 +260,12 @@ export class World {
       stand(p.x, p.y, p.z, yaw); g.position.set(p.x, p.y + high, p.z); g.rotation.order = 'YXZ';
       return (o) => { g.rotation.set(0, yaw, o.turn * 0.115); };
     }
+    if (h.look === 'train') { const s = track.at(h.at), mid = track.point(s, 0), t = new Toy(); rails(t, h.reach * 2 + 13, (x) => { const p = track.point(s, x); return (Math.abs(x) > track.w[p.i] + 0.4 ? track.landAt(p.x, p.z) : p.y) - mid.y; }); const q = toyMesh(t.geometry(0)); q.position.set(mid.x, mid.y, mid.z); q.rotation.y = mid.yaw; this.scene.add(q); }
     return (o, time) => {
       g.position.set(o.x, o.y, o.z); g.rotation.set(0, o.yaw, 0);
       if (h.look === 'duck') m.rotation.set(0, Math.cos(time) > 0 ? -1.571 : 1.571, Math.sin(time * 5) * 0.08);
       else if (h.look === 'crab') { m.rotation.set(0, Math.PI, Math.sin(time * 15) * 0.09); m.position.y = Math.abs(Math.sin(time * 15)) * 0.22; }
-      else if (h.look === 'spool' || h.look === 'tin') m.rotation.set(Math.PI / 2, 0, o.turn, 'ZXY'); else m.rotation.set(0, 0, o.turn);
+      else if (h.look === 'train') m.position.y = Math.abs(Math.sin(o.turn * 3)) * 0.1; else if (h.look === 'spool' || h.look === 'tin') m.rotation.set(Math.PI / 2, 0, o.turn, 'ZXY'); else m.rotation.set(0, 0, o.turn);
     };
   }
 
@@ -286,6 +295,7 @@ export class World {
     const { track, theme } = this, taken: [number, number, number][] = [], { x: LX, z: LZ } = track.def.land, tiles = new Map<string, Toy>();
     const put = (x: number, z: number, yaw: number, k: number, build: (t: Toy) => void, lift = 0, small = false): void => { const wide = small ? 48 : 80, key = `${small ? 'small ' : ''}${Math.floor(x / wide)},${Math.floor(z / wide)}`, g = new Toy(); build(g); g.size(k); (tiles.get(key) ?? tiles.set(key, new Toy()).get(key)!).join(g, [x, (theme.water && track.landAt(x, z) < theme.water.y ? theme.water.y - 0.7 : track.landAt(x, z)) + lift, z], [0, yaw, 0]); };
     const free = (x: number, z: number, r: number): boolean => Math.abs(x) + r < LX / 2 && Math.abs(z) + r < LZ / 2 && taken.every(([a, b, c]) => (a - x) ** 2 + (b - z) ** 2 > (c + r) ** 2) && track.clear(x, z, r * 0.92);
+    if (id === 'tree') taken.push([...TREE_AT, 15]);
     for (const [model, x0, z0, yaw] of theme.place) {
       // The wanted spot, or the nearest one with room. A slightly smaller copy rather than none.
       search: for (const k of [1, 0.86, 0.72]) for (let d = 0; d < 26; d += 2) for (let q = 0; q < (d ? 12 : 1); q++) { const x = x0 + Math.sin(q * 0.524) * d, z = z0 + Math.cos(q * 0.524) * d; if (free(x, z, model.r * k)) { taken.push([x, z, model.r * k]); put(x, z, yaw, k, (t) => model.build(t, rand)); if (model.hot) this.steam.push([x, track.landAt(x, z) + model.hot * k, z]); break search; } }
@@ -297,6 +307,7 @@ export class World {
       if (theme.water?.shape === 'sea' && !dry(p.x, p.z)) continue;
       if (free(p.x, p.z, model.r * k)) { taken.push([p.x, p.z, model.r * k]); put(p.x, p.z, rand.in(0, 6.28), k, (t) => model.build(t, rand), 0, PHONE); n++; }
     }
+    if (id === 'tree') { const t = new Toy(); fir(t, rand); this.add(t.geometry(0), vinyl).position.set(TREE_AT[0], 0, TREE_AT[1]); }
     if (id === 'sewing') { const p = track.point(track.at(12.55), -16); put(p.x, p.z, p.yaw + Math.PI, 1, machine); put(-60, 26, 1.0, 1, LAMP); }
     for (const [key, t] of tiles) { const m = this.add(t.geometry(0), vinyl, true); m.geometry.computeBoundingSphere(); if (key.startsWith('small')) this.small.push(m); }
     if (theme.lamp) { const l = new THREE.PointLight(theme.lamp.color, theme.lamp.power, 190, 1.7); l.position.set(...theme.lamp.at); this.scene.add(l); }

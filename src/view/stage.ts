@@ -147,7 +147,7 @@ export class Stage {
     if (c.stall > 0 && Math.random() < 0.5) { const w = at(c, 0, 0.9, -1.8); specks.add({ x: w[0], y: w[1], z: w[2], vy: 2.4, size: 0.9, grow: 1.8, life: 0.8, color: 0x4a4340, alpha: 0.6, kind: PUFF }); }
   }
   private dirt(w: [number, number, number], speed: number, yaw: number): void {
-    const [color, kind] = { dust: [0xd9a566, CRUMB], pollen: [0x7fb04a, CRUMB], bubble: [0xffffff, BUBBLE], glow: [0xb9a8e0, PUFF], sand: [0xe6c78c, CRUMB], shavings: [0xe8c48c, CRUMB] }[this.world.theme.air];
+    const [color, kind] = { dust: [0xd9a566, CRUMB], pollen: [0x7fb04a, CRUMB], bubble: [0xffffff, BUBBLE], glow: [0xb9a8e0, PUFF], sand: [0xe6c78c, CRUMB], shavings: [0xe8c48c, CRUMB], needles: [0x3a8a50, CRUMB] }[this.world.theme.air];
     this.specks.add({ x: w[0], y: w[1] + 0.15, z: w[2], vx: -Math.sin(yaw) * speed * 0.15 + (Math.random() - 0.5) * 4, vy: 3 + Math.random() * 3, vz: -Math.cos(yaw) * speed * 0.15 + (Math.random() - 0.5) * 4, size: kind === CRUMB ? 0.14 + Math.random() * 0.14 : 0.4, life: 0.5, color, kind, fall: kind === CRUMB ? 20 : 1, spin: 8 });
   }
 
@@ -175,10 +175,16 @@ export class Stage {
   private hazards(race: Race): void {
     for (const h of race.obstacles) if (h.def.kind === 'spray' && h.turn > 0.05) {
       if (h.def.look === 'fan') { this.blow(race.track, h.def, h.turn); continue; }
+      if (h.def.look === 'snow') { this.flurry(race.track, h.def, h.turn); continue; }
       if (h.def.look === 'wave') { if (Math.random() < 0.8) { const { track } = race, a = track.at(h.def.at[0]), p = track.point(a + Math.random() * (track.at(h.def.at[1]) - a), h.def.from * (track.w[track.index(a)] + 1) * (1 - 2 * Math.min(1, h.turn))); this.specks.add({ x: p.x, y: p.y + 0.3, z: p.z, vx: (Math.random() - 0.5) * 3, vz: 3, vy: 2 + Math.random() * 3, fall: 14, size: 0.24, life: 0.5, color: 0xffffff, kind: DROP, alpha: 0.8 }); } continue; }
       const { track } = race, a = track.at(h.def.at[0]), L = track.at(h.def.at[1]) - a, side = h.def.from, i = track.index(a + L / 2), p = track.point(a + L / 2, side * (track.w[i] + 7));
       for (let k = 0; k < 7; k++) { const q = track.point(a + Math.random() * L, -side * track.w[i] * (Math.random() * 1.6 - 0.6)), T = 0.75, y = track.landAt(p.x, p.z) + 3.2; this.specks.add({ x: p.x, y, z: p.z, vx: (q.x - p.x) / T, vz: (q.z - p.z) / T, vy: (q.y - y) / T + 11 * T, fall: 22, size: 0.42 * h.turn, life: T, color: 0xdaf3fa, kind: DROP, alpha: 0.75 }); }
     }
+  }
+  /** Snow out of a can, spreading as it crosses the road. */
+  private flurry(track: Race['track'], def: { at: [number, number]; from: number }, power: number): void {
+    const a = track.at(def.at[0]), L = track.at(def.at[1]) - a, i = track.index(a + L / 2), p = track.point(a + L / 2, def.from * (track.w[i] + (def.from < 0 ? track.left[i] : track.right[i]) + 3.4)), y = track.landAt(p.x, p.z) + 3.4;
+    for (let k = 0; k < 4; k++) { const q = track.point(a + Math.random() * L, -def.from * track.w[i] * (0.2 + Math.random())), T = 0.7, soft = Math.random() < 0.6; this.specks.add({ x: p.x, y, z: p.z, vx: (q.x - p.x) / T, vz: (q.z - p.z) / T, vy: (q.y + Math.random() * 3 - y) / T, size: (soft ? 0.7 : 0.26) * power, grow: soft ? 2.6 : 0, life: T, color: 0xffffff, kind: PUFF, alpha: soft ? 0.34 : 0.95 }); }
   }
   /** Sawdust and shavings that a fan drives across the road. */
   private blow(track: Race['track'], def: { at: [number, number]; from: number }, power: number): void {
@@ -196,6 +202,7 @@ export class Stage {
     else if (air === 'pollen') this.specks.add({ x, y, z, vx: 1.2 + v(), vy: 0.2, vz: v(), size: 0.13, life: 4, color: 0xffffe0, kind: GLOW, alpha: 0.8, bright: 0.4 });
     else if (air === 'sand') this.specks.add({ x, y: Math.max(y, 0) * 0.6 + 0.4, z, vx: 3.4 + v(), vy: 0.1, vz: 1 + v(), size: 0.08, life: 3, color: 0xfff2d0, kind: GLOW, alpha: 0.75, bright: 0.4 });
     else if (air === 'shavings') this.specks.add({ x, y, z, vx: v(), vy: -0.3, vz: v(), size: 0.1, life: 4, color: 0xffe2b0, kind: GLOW, alpha: 0.8, bright: 0.7 });
+    else if (air === 'needles') this.specks.add({ x, y, z, vx: v(), vy: -0.25, vz: v(), size: 0.12, life: 4, color: Math.random() < 0.5 ? 0xffd88a : 0xffffff, kind: GLOW, alpha: 0.9, bright: 1 });
     else if (air === 'bubble') this.specks.add({ x, y: Math.max(y, 0) - 1, z, vx: v(), vy: 0.9, vz: v(), size: 0.3 + Math.random() * 0.9, life: 5, color: 0xf4feff, kind: BUBBLE, alpha: 0.7 });
     else this.specks.add({ x, y, z, vx: v(), vy: 0.15, vz: v(), size: 0.1, life: 4, color: 0xffcf8a, kind: GLOW, alpha: 0.9, bright: 0.9 });
   }
@@ -221,7 +228,7 @@ export class Chase {
     if (this.fresh) { this.yaw = way; this.turn = 0; }
     this.yaw += wrap(way - this.yaw) * ease(c.spin > 0 ? 1.2 : 6.5, dt);
     if (c.done) this.turn += dt * 0.35; else this.turn = 0;
-    const a = this.yaw + this.turn + (back ? Math.PI : 0), tall = this.tall, far = (c.done ? 8.6 : 7.1) + (hot ? 1.0 : 0) + tall * 1.9, up = 3.35 + (c.air > 0.3 ? 0.7 : 0) + tall * 1.5, ahead = 5 + tall * 4;
+    const a = this.yaw + this.turn + (back ? Math.PI : 0), tall = this.tall, far = (c.done ? 8.6 : 7.1) + (hot ? 1.0 : 0) + tall * 1.9, up = 3.35 + (c.air > 0.3 ? 0.7 : 0) + tall * 2.2, ahead = 5 + tall * 1.4;
     this.lift = this.fresh ? p.y : lerp(this.lift, p.y, ease(c.grounded ? 12 : 7, dt));
     const x = p.x - Math.sin(a) * far, z = p.z - Math.cos(a) * far, y = Math.max(this.lift + up, world.track.landAt(x, z) + 1.6);
     const k = this.fresh ? 1 : ease(18, dt); this.at.set(lerp(this.at.x, x, k), lerp(this.at.y, y, this.fresh ? 1 : ease(10, dt)), lerp(this.at.z, z, k));
@@ -242,8 +249,8 @@ export class Chase {
   }
   /** Down from high above to the car on the grid, `t` from 0 to 1. */
   arrive(p: Pose, t: number): void {
-    const e = 1 - (1 - t) ** 3, a = p.yaw + (1 - e) * 2.4, far = lerp(34, 7.1 + this.tall * 1.9, e), reach = 5 + this.tall * 4, { camera: c } = this;
-    c.position.set(p.x - Math.sin(a) * far, p.y + lerp(20, 3.35 + this.tall * 1.5, e), p.z - Math.cos(a) * far); c.up.set(0, 1, 0); c.lookAt(p.x + Math.sin(p.yaw) * reach * e, p.y + 1.15, p.z + Math.cos(p.yaw) * reach * e); this.lens(60); this.rush = 0; this.fresh = true;
+    const e = 1 - (1 - t) ** 3, a = p.yaw + (1 - e) * 2.4, far = lerp(34, 7.1 + this.tall * 1.9, e), reach = 5 + this.tall * 1.4, { camera: c } = this;
+    c.position.set(p.x - Math.sin(a) * far, p.y + lerp(20, 3.35 + this.tall * 2.2, e), p.z - Math.cos(a) * far); c.up.set(0, 1, 0); c.lookAt(p.x + Math.sin(p.yaw) * reach * e, p.y + 1.15, p.z + Math.cos(p.yaw) * reach * e); this.lens(60); this.rush = 0; this.fresh = true;
   }
 
   /** Cameras standing along the road, for the menu and the demo. */
