@@ -47,7 +47,7 @@ The game is only files, so it needs no database and no secrets.
 2. Keep the name `crumb-rally`. It has to match the name in `wrangler.jsonc`.
 3. Leave the build settings as they are and choose **Deploy**.
 
-Every change to `main` is then published by itself. To use your own domain, open the Worker's **Settings**, then **Domains & Routes**. After that, change `/share.jpg` in `index.html` to the full address, such as `https://example.com/share.jpg`, so that shared links show the picture everywhere.
+Every change to `main` is then published by itself. To use your own domain, open the Worker's **Settings**, then **Domains & Routes**. After that, replace `https://crumbrally.com` in `index.html`, `public/robots.txt` and `public/sitemap.xml` with your address, so that shared links show the picture and search engines find the game.
 
 ## Work on it
 
