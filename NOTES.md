@@ -21,6 +21,9 @@ Three games were suggested as inspiration: Re-Volt, Crash Bandicoot's racing gam
 - **Touch cars drive forward by themselves**, because two thumbs are already busy with steering, drifting and items.
 - **Teaspoon times come from real drives.** The champion of each track is driven by the same code as the rivals, alone, at three levels of effort. Copper suits a careful drive, silver takes drifts and gold takes a clean, quick run. A test drives them again and compares the times.
 - **The Crumb Cup keeps its four tracks**, so prizes already won still mean the same. All seven are in the Grand Tour.
+- **Two game sites, same game.** GamePix and GameDistribution get everything that is on our own address. Neither asks to be the only one. Their versions have no links, no icons for a home screen, and a button that switches all sound off, on the menu and in the pause.
+- **Adverts never touch a race.** They are asked for on the buttons after a race and when leaving one, not on "Start this race again" and not on a timer. No advert gives a faster car or a better item. The tablecloth stays drawn until the advert is over, so nothing starts behind it.
+- **Not on Playgama for now.** Their rules turn down games whose pictures were all made with AI, and sounds that code makes while you play. This game has both.
 - **Stroll is the first speed offered.** A beginner should finish in the middle of the field, and someone who drifts should win.
 
 ## How it works
@@ -35,8 +38,9 @@ Three games were suggested as inspiration: Re-Volt, Crash Bandicoot's racing gam
 
 ## Checked
 
-- 78 tests drive whole races on every track and speed: all cars finish, every rival can win, nobody gets stuck, bends are wide enough, drifts pay, falls cost crumbs, a run in a time trial is repeatable, each champion needs exactly the time shown, silver and gold are out of reach for someone who only holds on, and every track can be driven on a phone without touching the wheel.
+- The tests drive whole races on every track and speed: all cars finish, every rival can win, nobody gets stuck, bends are wide enough, drifts pay, falls cost crumbs, a run in a time trial is repeatable, each champion needs exactly the time shown, silver and gold are out of reach for someone who only holds on, and every track can be driven on a phone without touching the wheel.
 - A pretend thumb, slow and shaky, drives every track at two speeds. With the steering of version 1 it came last each time, with 31 to 49 bumps into the walls. Now it hits 10 at most and ends anywhere from first to last. That was measured on the first four tracks.
+- The versions for game sites, with a stand-in for each site: a race, a second one, another track, a whole cup to the prizes, leaving halfway, with adverts shown, refused, blocked and never answering, and with saving switched off. Single races and leaving also on a phone-sized screen. The game stood still and silent in every advert. The finished files also ran inside a frame with each site's real script. Not tried: their own upload pages.
 - In a browser: every menu on a computer, a phone held upright and a phone held sideways, a whole Grand Tour to the prizes, a time trial with both pale cars, pausing, settings, real touches and a gamepad.
 
 It has not been tried on real phones yet, only on phone-sized windows. Speed on older phones is the main thing to look at.

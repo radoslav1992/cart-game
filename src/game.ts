@@ -33,6 +33,8 @@ export class Game {
   private view: View = 'none'; private time = 0; private since = 0; private left = 0; private last = 0; private near = 9; private star = 0;
   private step = 0; private slow: number[] = []; private before = 0; private settled = false;
   paused = false;
+  /** The site around the game wants it to stand still, for an advert for example. */
+  private held = false; private get still(): boolean { return this.paused || this.held; }
   /** Where in the window the car on show stands, from the middle, in parts of the window. */
   frame: [number, number] = [0, 0];
   private diary = new Diary(); private doneFor = 0;
@@ -46,10 +48,16 @@ export class Game {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
     this.quality(saved.quality);
     addEventListener('resize', () => this.resize());
-    document.addEventListener('visibilitychange', () => { this.sound.hush(document.hidden); this.last = 0; });
-    this.controls.onAny = () => this.sound.unlock(); this.sound.set(saved.sounds, saved.music);
+    document.addEventListener('visibilitychange', () => this.hush());
+    this.controls.onAny = () => this.sound.unlock(); this.loud();
     r.setAnimationLoop((t) => this.tick(t));
   }
+
+  /** Sets how loud everything is, from what the player chose. */
+  loud(): void { this.sound.set(saved.mute ? 0 : saved.sounds, saved.mute ? 0 : saved.music); }
+  private hush(): void { this.sound.hush(document.hidden || this.held); this.last = 0; }
+  /** The site around the game asks for silence and stillness, or gives the game back. */
+  hold(on: boolean): void { this.held = on; this.controls.clear(); this.hush(); }
 
   quality(q: Quality): void { this.step = q === 'auto' ? Math.max(saved.step, PHONE ? 2 : 0) : CHOICE[q]; this.settled = q !== 'auto'; this.slow = []; this.before = 0; this.resize(); }
   resize(): void {
@@ -59,7 +67,7 @@ export class Game {
   }
   /** Draws less when frames take too long. If that did not help, the device is holding frames back on purpose, so the better picture returns. */
   private watch(ms: number): void {
-    if (this.settled || this.paused || document.hidden || this.view !== 'race' || !this.race || this.race.time < 1) return;
+    if (this.settled || this.still || document.hidden || this.view !== 'race' || !this.race || this.race.time < 1) return;
     this.slow.push(ms); if (this.slow.length < 150) return;
     const mid = this.slow.sort((a, b) => a - b)[75]; this.slow = [];
     if (this.before && mid > this.before * 0.92) { this.step--; this.settled = true; }
@@ -110,12 +118,12 @@ export class Game {
   }
   private draw(dt: number): void {
     const { race, stage, chase, world, sound } = this; if (!world) return;
-    const run = this.paused ? 0 : dt; this.time += run; this.since += run;
+    const run = this.still ? 0 : dt; this.time += run; this.since += run;
     const you = race?.you, track = world.track; let mix = 0, focus = new THREE.Vector3();
-    if (this.view !== 'race' || this.paused) this.controls.idle();
+    if (this.view !== 'race' || this.still) this.controls.idle();
     if (race && this.view !== 'arrive') {
       this.left += run;
-      if (you && !you.done && !this.paused) { this.controls.read(you.input, run); if (race.time < 0) you.input.item = false; }
+      if (you && !you.done && !this.still) { this.controls.read(you.input, run); if (race.time < 0) you.input.item = false; }
       while (this.left >= DT) { this.left -= DT; stage.remember(); race.step(DT); if (you && this.setup?.trial) this.diary.note(race, you); }
       mix = this.left / DT;
     }
@@ -124,9 +132,9 @@ export class Game {
       if (t >= 1) { this.view = 'race'; this.left = 0; }
     } else if (this.view === 'race' && race && you) {
       const p = stage.pose(you.id, mix); chase.follow(you, p, run, saved.calm);
-      if (!saved.calm) for (const e of race.events) if (e.car === you.id && !this.paused) chase.jolt(e.kind === 'land' ? e.n / 24 : e.kind === 'wall' ? e.n / 16 : e.kind === 'spin' || e.kind === 'squash' ? 1.4 : 0); else if (e.kind === 'stomp' && Math.hypot(e.x - you.x, e.z - you.z) < 16) chase.jolt(0.5);
+      if (!saved.calm) for (const e of race.events) if (e.car === you.id && !this.still) chase.jolt(e.kind === 'land' ? e.n / 24 : e.kind === 'wall' ? e.n / 16 : e.kind === 'spin' || e.kind === 'squash' ? 1.4 : 0); else if (e.kind === 'stomp' && Math.hypot(e.x - you.x, e.z - you.z) < 16) chase.jolt(0.5);
       focus.set(p.x + Math.sin(p.yaw) * 16, p.y, p.z + Math.cos(p.yaw) * 16); this.haunt(race);
-      sound.hear(race, you); sound.drive(this.paused ? null : race, you, run); if (race.events.some((e) => e.kind === 'last' && e.car === you.id)) sound.rush();
+      sound.hear(race, you); sound.drive(this.still ? null : race, you, run); if (race.events.some((e) => e.kind === 'last' && e.car === you.id)) sound.rush();
       this.onFrame(race, you, run);
       if (you.done && !this.told && (this.doneFor += run) > 2.6) { this.told = true; this.onFinish(); }
     } else if (this.view === 'demo' && race) {
@@ -136,7 +144,7 @@ export class Game {
     else sound.drive(null, null, run);
 
     if (run || !race) { stage.update(run, mix, chase.camera); world.update(race, this.time, focus); }
-    if (race && !this.paused) race.events.length = 0;
+    if (race && !this.still) race.events.length = 0;
     const cam = chase.camera, w = innerWidth, h = innerHeight;
     // On an upright phone the car sits a little higher, clear of the thumbs.
     const [fx, fy] = this.view === 'race' || this.view === 'arrive' ? [0, -0.07 * chase.tall] : this.frame;
@@ -148,7 +156,7 @@ export class Game {
     } else { this.renderer.setRenderTarget(null); this.renderer.render(world.scene, cam); this.renderer.autoClear = false; this.renderer.render(stage.sprites, cam); this.renderer.autoClear = true; }
   }
   /** Rain of paper for the winners. */
-  cheer(): void { if (this.view === 'show' && !this.paused) this.stage.confetti(this.world!.track.point(-6)); }
+  cheer(): void { if (this.view === 'show' && !this.still) this.stage.confetti(this.world!.track.point(-6)); }
 
   private haunt(race: Race): void {
     const f = race.time * 10, i = Math.floor(f), k = f - i;

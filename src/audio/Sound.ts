@@ -20,6 +20,7 @@ export class Sound {
 
   /** Browsers only allow sound after a press, so this runs on the first one. */
   unlock(): void {
+    if (this.quiet && !this.ctx) return;
     if (this.ctx) { if (this.ctx.state === 'suspended' && !this.quiet) void this.ctx.resume(); return; }
     if (typeof AudioContext === 'undefined') return;
     const ctx = (this.ctx = new AudioContext()), comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.connect(ctx.destination);
@@ -37,7 +38,7 @@ export class Sound {
     this.hiss = air('bandpass', 3); this.wind = air('lowpass', 0.6);
   }
   set(sounds: number, music: number): void { this.volume = { sounds, music }; if (!this.ctx) return; this.sfx.gain.setTargetAtTime(sounds, this.ctx.currentTime, 0.03); this.music.gain.setTargetAtTime(music * 0.5, this.ctx.currentTime, 0.03); }
-  /** While the page is hidden nothing plays. */
+  /** While the page is hidden or an advert is on, nothing plays. */
   hush(on: boolean): void { this.quiet = on; if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()); }
 
   private tone({ type = 'sine', f0, f1 = f0, dur, gain = 0.3, at = 0 }: Tone, out: AudioNode, t0 = this.ctx!.currentTime): void {

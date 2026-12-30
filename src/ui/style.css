@@ -44,6 +44,9 @@ kbd { font: 700 .9em 'Barlow Semi Condensed', sans-serif; background: var(--milk
 .box:active .sleeve { filter: brightness(.92); }
 .plain { font-weight: 700; font-size: 1.7rem; padding: .7rem 1.4rem; color: var(--milk); text-shadow: 0 .1rem .4rem rgb(0 0 0 / .8); text-decoration: underline transparent .16rem; text-underline-offset: .4rem; } .plain:hover, .plain:focus-visible { text-decoration-color: var(--butter); }
 
+/* All sound off or on, in the versions for game sites. */
+.quiet { position: absolute; top: max(1.8rem, env(safe-area-inset-top)); right: max(2rem, env(safe-area-inset-right)); width: 4.8rem; height: 4.8rem; padding: .9rem; color: var(--milk); background: rgb(44 20 8 / .66); border-radius: 50%; } .quiet svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .quiet .horn { fill: currentColor; } .quiet:hover, .quiet:focus-visible { background: var(--jam); } .quiet[aria-pressed=false] { color: var(--butter); }
+
 /* ---- shared by the choosing screens */
 header { display: flex; align-items: center; gap: 1.4rem; } header h2 { font-size: 4rem; line-height: 1; }
 .back { width: 4.6rem; height: 4.6rem; flex: none; background: var(--jam); -webkit-mask: var(--crimp) center/100%; mask: var(--crimp) center/100%; display: grid; place-items: center; } .back i { width: 1.4rem; height: 1.4rem; border: solid var(--milk); border-width: 0 0 .45rem .45rem; transform: translateX(.25rem) rotate(45deg); } .back:hover, .back:focus-visible { background: #e03a55; outline: 0; }

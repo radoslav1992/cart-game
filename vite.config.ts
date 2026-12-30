@@ -1,3 +1,32 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
-export default defineConfig({ build: { target: 'es2022', chunkSizeWarningLimit: 900 } });
+/** GameDistribution's script, as in their instructions. What it says is passed on to `src/portal.ts` as an event named "gd". */
+const gd = (game: string): string => `
+window["GD_OPTIONS"] = { "gameId": ${JSON.stringify(game)}, "onEvent": function (event) { window.dispatchEvent(new CustomEvent("gd", { detail: event.name })); } };
+(function (d, s, id) {
+  var js, fjs = d.getElementsByTagName(s)[0]; if (d.getElementById(id)) return;
+  js = d.createElement(s); js.id = id; js.src = "https://html5.api.gamedistribution.com/main.min.js"; js.onerror = function () { window.GD_BLOCKED = true; };
+  fjs.parentNode.insertBefore(js, fjs);
+}(document, "script", "gamedistribution-jssdk"));
+`;
+/** What each game site wants at the top of the page. */
+const SITES: Partial<Record<string, () => string>> = {
+  gamepix: () => '<script>window.GamePixConfig = { lifecycle: "manual" };</script>\n    <script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>',
+  gamedistribution: () => {
+    const game = process.env.GD_GAME_ID ?? ''; if (!/^[0-9a-f]{32}$/i.test(game)) throw new Error('GD_GAME_ID is missing. It is the 32 letters and digits shown for the game in the GameDistribution dashboard: GD_GAME_ID=... npm run build:gamedistribution');
+    return `<script>${gd(game)}</script>`;
+  },
+};
+/** Game sites allow no links to other addresses, and pinching must not zoom their page. */
+const portal = (scripts: string): Plugin => ({ name: 'portal', transformIndexHtml: { order: 'pre', handler: (html) => html
+  .replace(/^ *(<link rel="(canonical|icon|apple-touch-icon|manifest)"|<meta (property="og:|name="(twitter:|apple-mobile))|<!-- A full address).*\n/gm, '')
+  .replace(/<title>.*<\/title>/, '<title>Crumb Rally</title>').replace('viewport-fit=cover', '$&, maximum-scale=1, user-scalable=no')
+  .replace('<meta charset="utf-8">', () => `<meta charset="utf-8">\n    <style>body { touch-action: none; }</style>\n    ${scripts}`) } });
+
+export default defineConfig(({ mode }) => {
+  const site = SITES[mode];
+  return {
+    base: site ? './' : '/', publicDir: site ? false : 'public', plugins: site ? [portal(site())] : [],
+    build: { target: 'es2022', outDir: site ? `dist-${mode}` : 'dist', chunkSizeWarningLimit: 900 },
+  };
+});

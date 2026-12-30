@@ -11,7 +11,7 @@ export type Aid = 'lots' | 'some' | 'off';
 export type Wheel = 'thumb' | 'arrows' | 'tilt';
 export interface Saved {
   racer: RacerId; track: TrackId; pace: PaceId; cup: CupId;
-  aid: Aid; wheel: Wheel; buzz: boolean; sounds: number; music: number; quality: Quality; calm: boolean;
+  aid: Aid; wheel: Wheel; buzz: boolean; sounds: number; music: number; /** All sound off, whatever the two sliders say. */ mute: boolean; quality: Quality; calm: boolean;
   /** Step of the automatic picture quality that ran smoothly last time. */
   step: number;
   /** Best finishing place on each track and speed, and in the cups. */
@@ -23,7 +23,7 @@ export interface Saved {
 }
 const KEY = 'crumb-rally';
 const asks = (q: string): boolean => typeof matchMedia !== 'undefined' && matchMedia(q).matches;
-const fresh = (): Saved => ({ racer: 'pim', track: 'breakfast', pace: 'stroll', cup: 'crumb', aid: asks('(pointer: coarse)') ? 'lots' : 'some', wheel: 'arrows', buzz: true, sounds: 0.8, music: 0.6, quality: 'auto', calm: asks('(prefers-reduced-motion: reduce)'), step: 0, places: {}, cups: {}, records: {}, seen: false, told: [] });
+const fresh = (): Saved => ({ racer: 'pim', track: 'breakfast', pace: 'stroll', cup: 'crumb', aid: asks('(pointer: coarse)') ? 'lots' : 'some', wheel: 'arrows', buzz: true, sounds: 0.8, music: 0.6, mute: false, quality: 'auto', calm: asks('(prefers-reduced-motion: reduce)'), step: 0, places: {}, cups: {}, records: {}, seen: false, told: [] });
 
 function load(): Saved {
   try {
