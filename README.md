@@ -49,6 +49,19 @@ The game is only files, so it needs no database and no secrets.
 
 Every change to `main` is then published by itself. To use your own domain, open the Worker's **Settings**, then **Domains & Routes**. After that, replace `https://crumbrally.com` in `index.html`, `public/robots.txt` and `public/sitemap.xml` with your address, so that shared links show the picture and search engines find the game.
 
+## Versions for game sites
+
+GamePix and GameDistribution show the game on their own pages, with their own adverts. Each gets its own build:
+
+```bash
+npm run build:gamepix                              # into dist-gamepix/
+GD_GAME_ID=... npm run build:gamedistribution      # into dist-gamedistribution/
+```
+
+`GD_GAME_ID` is the game's number in the GameDistribution dashboard. It is not a secret. Zip what is inside the folder, so that `index.html` is at the top of the zip, and upload it.
+
+Players see an advert only between races, never during one, and the site decides how often. GameDistribution also has one at the first press in the menu. If a site's script is missing, blocked or silent, the game simply goes on. All of this is in `src/portal.ts`, and the lines for the page are in `vite.config.ts`. The version on our own address has none of it.
+
 ## Work on it
 
 ```bash
@@ -63,6 +76,7 @@ npm test        # drives whole races without graphics, in about 25 seconds
 | `src/ui/` | Menus and the race display |
 | `src/audio/` | Sounds and music, all made by code while you play |
 | `src/game.ts` | Ties these together, frame by frame |
+| `src/portal.ts` | Adverts and pauses on game sites |
 | `scripts/` | Retakes the menu pictures, the share picture and the icon |
 
 A track is a list of points in `src/sim/tracks.ts`. The tests check that a new one can be driven, is wide enough and has no corners too tight to take. How it looks is a theme in `src/view/`: `workshop.ts`, `beach.ts` and `tree.ts` are good examples to copy. Its champion goes into `src/sim/champions.ts`.

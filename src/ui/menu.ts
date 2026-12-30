@@ -1,11 +1,12 @@
 import type { Game, Setup } from '../game';
 import { trackOf } from '../game';
 import type { Nav } from '../input';
+import { portal, SITE } from '../portal';
 import { cupKey, save, saved, type Aid, type Quality, type Wheel } from '../save';
 import { ITEMS, PACES, POINTS, RACERS, RACER_IDS, type ItemId, type PaceId, type RacerId } from '../sim/config';
 import { CHAMPIONS, SPOONS, spoonOf } from '../sim/champions';
 import { CUPS, TRACKS, TRACK_IDS, type CupId, type TrackId } from '../sim/tracks';
-import { clock, h, img, map, nth } from './dom';
+import { clock, h, img, map, nth, svg } from './dom';
 import { Hud } from './hud';
 
 type Mode = 'race' | 'cup' | 'trial';
@@ -20,10 +21,13 @@ export class Menu {
 
   constructor(private root: HTMLElement, private game: Game) {
     root.append(this.cloth);
-    const c = game.controls; c.onNav = (n) => this.nav(n); c.onPause = () => { if (this.over) this.back?.(); else if (this.hud) this.pause(); else this.back?.(); };
+    const c = game.controls; c.onNav = (n) => this.nav(n); c.onPause = () => { if (this.stuck) return; if (this.over) this.back?.(); else if (this.hud) this.pause(); else this.back?.(); };
     game.onFrame = (race, you, dt) => this.hud?.update(race, you, dt, game); game.onFinish = () => this.finish();
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.hud && !this.over && !game.race?.you?.done) this.pause(); });
   }
+
+  /** While the tablecloth is drawn or the site shows an advert, nothing can be pressed. */
+  private get stuck(): boolean { return this.busy || portal.held; }
 
   // ---- moving between screens
   private put(name: string, back: (() => void) | null, ...children: (Node | null)[]): HTMLElement {
@@ -33,16 +37,18 @@ export class Menu {
   }
   private layer(name: string, back: () => void, ...children: Node[]): HTMLElement { this.over?.remove(); const o = this.over = h('div', { class: `layer ${name}`, role: 'dialog', 'aria-modal': 'true' }, ...children); this.root.insertBefore(o, this.cloth); if (this.screen) this.screen.inert = true; this.back = back; o.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true }); return o; }
   private lift(back: (() => void) | null): void { this.over?.remove(); this.over = null; if (this.screen) this.screen.inert = false; this.back = back; }
-  /** Pulls the tablecloth over the picture while the next place is laid out. */
-  private async covered(title: string, work: () => void): Promise<void> {
+  /** Pulls the tablecloth over the picture while the next place is laid out, and while the site shows an advert. */
+  private async covered(title: string, work: () => void, advert: Promise<void> | null = null): Promise<void> {
     if (this.busy) return; this.busy = true;
     this.cloth.children[0].textContent = title; this.cloth.children[1].textContent = TIPS[Math.floor(Math.random() * TIPS.length)]; this.cloth.classList.add('on');
-    await wait(saved.calm ? 60 : 420); await frame(); work(); await frame(); this.game.warm(); await wait(300); this.cloth.classList.remove('on'); this.busy = false;
+    await wait(saved.calm ? 60 : 420); await advert; await frame(); work(); await frame(); this.game.warm(); await wait(300); this.cloth.classList.remove('on'); this.busy = false;
   }
-  private click = (f: () => void) => (): void => { if (this.busy) return; this.game.sound.unlock(); this.game.sound.play('click'); f(); };
+  /** Goes on, after an advert if the site has one to show now. */
+  private rest(title: string, work: () => void, advert = portal.advert()): void { if (advert) void this.covered(title, work, advert); else work(); }
+  private click = (f: () => void) => (): void => { if (this.stuck) return; this.game.sound.unlock(); this.game.sound.play('click'); f(); };
 
   private nav(n: Nav): void {
-    if (this.busy) return;
+    if (this.stuck) return;
     if (n === 'back') { this.back?.(); return; }
     const box = this.over ?? this.screen; if (!box || (this.hud && !this.over)) return;
     const list = [...box.querySelectorAll<HTMLElement>('button, input, a[href]')].filter((e) => e.offsetParent && !(e as HTMLButtonElement).disabled), on = document.activeElement as HTMLElement | null;
@@ -57,10 +63,10 @@ export class Menu {
   // ---- title
   title(): void {
     this.cup = null; this.game.demo();
-    const box = (cls: string, name: string, says: string, f: () => void, first = false): HTMLElement => h('button', { class: `box ${cls}`, type: 'button', 'data-first': first, onclick: this.click(f) }, h('span', { class: 'tray' }, h('span', {}, says)), h('span', { class: 'sleeve' }, h('b', {}, name)));
+    const box = (cls: string, name: string, says: string, f: () => void, first = false): HTMLElement => h('button', { class: `box ${cls}`, type: 'button', 'data-first': first, onclick: this.click(() => this.rest('Crumb Rally', f, portal.welcome())) }, h('span', { class: 'tray' }, h('span', {}, says)), h('span', { class: 'sleeve' }, h('b', {}, name)));
     this.put('title', null, h('h1', {}, h('span', {}, 'Crumb'), ' ', h('span', {}, 'Rally')), h('p', { class: 'line' }, 'Toy car racing, from breakfast to bedtime'),
       h('nav', { class: 'boxes' }, box('red', 'Race', 'One track, seven rivals', () => this.garage('race'), true), box('blue', 'Cup', 'Four or seven tracks, points for every place', () => this.garage('cup')), box('green', 'Time trial', 'Beat the champion for a teaspoon', () => this.garage('trial')),
-        h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.settings(() => this.lift(null))) }, 'Settings')));
+        h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.settings(() => this.lift(null))) }, 'Settings')), this.quiet());
   }
 
   // ---- choosing a car
@@ -100,35 +106,35 @@ export class Menu {
   }
 
   // ---- racing
-  private async race(s: Setup): Promise<void> {
-    const { game } = this;
+  private async race(s: Setup, advert: Promise<void> | null = null): Promise<void> {
+    const { game } = this; portal.drive();
     // Phones only tell how they are held after a press, so this may not wait.
     if (!FINE && !game.controls.keys && saved.wheel === 'tilt') void game.controls.tilt.start(); else game.controls.tilt.stop();
     await this.covered(TRACKS[s.track].name, () => {
       this.lift(null); this.put('driving', null); this.screen!.hidden = true; game.begin(s); const race = game.race!, you = race.you!;
       this.hud = new Hud(race, you, !!s.trial, game.controls, (x) => game.sound.play(x, x === 'tick' ? 1 : 0.8), () => this.pause()); this.root.insertBefore(this.hud.root, this.cloth); (document.activeElement as HTMLElement | null)?.blur();
-    });
+    }, advert);
   }
-  private cupRace(): void { const c = this.cup!; void this.race({ track: CUPS[c.id].tracks[c.at], racer: c.racer, pace: c.pace, grid: c.grid }); }
+  private cupRace(advert: Promise<void> | null = null): void { const c = this.cup!; void this.race({ track: CUPS[c.id].tracks[c.at], racer: c.racer, pace: c.pace, grid: c.grid }, advert); }
   private again(): void { const s = this.game.setup!; void this.race(this.cup ? { ...s, grid: this.cup.grid } : s); }
-  private home(): void { void this.covered('Crumb Rally', () => { this.lift(null); this.cup = null; this.title(); }); }
+  private home(): void { void this.covered('Crumb Rally', () => { this.lift(null); this.cup = null; this.title(); }, portal.advert()); }
 
   private pause(): void {
     const { game } = this; if (this.over || this.busy || !game.race || game.race.you?.done) return;
     game.paused = true; game.controls.driving = false; game.sound.drive(null, null, 0); const hud = this.hud!; hud.root.classList.add('still');
     const resume = (): void => { this.lift(null); hud.root.classList.remove('still'); game.paused = false; game.controls.clear(); game.controls.driving = true; (document.activeElement as HTMLElement | null)?.blur(); };
-    const show = (): void => { this.layer('paused', resume, h('h2', {}, 'Paused'), h('button', { class: 'go', type: 'button', 'data-first': true, onclick: this.click(resume) }, 'Keep driving'), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.again()) }, 'Start this race again'), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.settings(show)) }, 'Settings'), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.home()) }, this.cup ? 'Leave the cup' : 'Leave the race')); };
+    const show = (): void => { this.layer('paused', resume, h('h2', {}, 'Paused'), h('button', { class: 'go', type: 'button', 'data-first': true, onclick: this.click(resume) }, 'Keep driving'), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.again()) }, 'Start this race again'), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.settings(show)) }, 'Settings'), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.home()) }, this.cup ? 'Leave the cup' : 'Leave the race'), ...(SITE ? [this.quiet()!] : [])); };
     show();
   }
 
   private finish(): void {
     const { game, cup } = this, race = game.race!, you = race.you!, s = game.setup!; save({ seen: true }); game.controls.driving = false;
-    const go = (text: string, f: () => void, first = false): HTMLElement => h('button', { class: first ? 'go' : 'plain', type: 'button', 'data-first': first, onclick: this.click(f) }, text), again = (): void => { void this.race({ ...s }); }, home = (): void => this.home();
+    const go = (text: string, f: () => void, first = false): HTMLElement => h('button', { class: first ? 'go' : 'plain', type: 'button', 'data-first': first, onclick: this.click(f) }, text), again = (): void => { void this.race({ ...s }, portal.advert()); }, other = (): void => this.rest('Pick a track', () => { this.lift(null); this.game.show(saved.racer); this.places(); }), home = (): void => this.home();
     if (s.trial) {
       const { best, old } = game.keep(you), gap = old ? you.time - old : 0;
       this.put('results', home, h('div', { class: 'sheet' }, h('h2', {}, best ? (old ? 'New best!' : 'On the board!') : 'Not this time'), h('p', { class: 'huge' }, clock(you.time)), old ? h('p', {}, `${Math.abs(gap).toFixed(2)} seconds ${gap < 0 ? 'faster than before' : 'slower than your best'}`) : null,
         ...this.spoons(s.track, you.time, old),
-        h('ol', { class: 'laps' }, ...you.laps.map((t, i) => h('li', { class: t === Math.min(...you.laps) ? 'top' : '' }, `Lap ${i + 1}`, h('span', {}, clock(t)))))), h('div', { class: 'after' }, go('Try again', again, true), go('Another track', () => { this.lift(null); this.game.show(saved.racer); this.places(); }), go('Main menu', home)));
+        h('ol', { class: 'laps' }, ...you.laps.map((t, i) => h('li', { class: t === Math.min(...you.laps) ? 'top' : '' }, `Lap ${i + 1}`, h('span', {}, clock(t)))))), h('div', { class: 'after' }, go('Try again', again, true), go('Another track', other), go('Main menu', home)));
       return;
     }
     const order = race.results(), won = you.rank === 1;
@@ -137,7 +143,7 @@ export class Menu {
     const rows = order.map(({ car, time }, i) => h('li', { class: car === you ? 'you' : '' }, h('b', {}, String(i + 1)), img(`face-${car.racer}`), h('span', {}, RACERS[car.racer].name), h('time', {}, cup ? `+${POINTS[i]}` : i ? `+${(time - order[0].time).toFixed(2)}` : clock(time))));
     const head = won ? 'You won!' : you.rank <= 3 ? `${nth(you.rank)}, well driven` : `You came ${nth(you.rank)}`;
     const next = (): void => { if (cup) this.standings(order.map((o) => o.car.racer)); };
-    this.put('results', cup ? next : home, h('div', { class: 'sheet' }, h('h2', {}, head), h('ol', { class: 'rows' }, ...rows)), h('div', { class: 'after' }, ...(cup ? [go('See the points', next, true)] : [go('Race again', again, true), go('Another track', () => { this.game.show(saved.racer); this.places(); }), go('Main menu', home)])));
+    this.put('results', cup ? next : home, h('div', { class: 'sheet' }, h('h2', {}, head), h('ol', { class: 'rows' }, ...rows)), h('div', { class: 'after' }, ...(cup ? [go('See the points', next, true)] : [go('Race again', again, true), go('Another track', other), go('Main menu', home)])));
   }
 
   /** The three teaspoons with their times, and what this drive did about them. */
@@ -151,24 +157,32 @@ export class Menu {
   private standings(last: RacerId[]): void {
     const c = this.cup!, rank = (r: RacerId): number => last.indexOf(r), order = [...RACER_IDS].sort((a, b) => c.points[b] - c.points[a] || rank(a) - rank(b)), { tracks } = CUPS[c.id], done = c.at === tracks.length - 1; c.grid = [...last].reverse();
     const rows = order.map((r, i) => h('li', { class: r === c.racer ? 'you' : '' }, h('b', {}, String(i + 1)), img(`face-${r}`), h('span', {}, RACERS[r].name), h('time', {}, String(c.points[r]))));
-    const next = (): void => { if (done) this.podium(order); else { c.at++; this.cupRace(); } };
+    const next = (): void => { const advert = portal.advert(); if (done) this.podium(order, advert); else { c.at++; this.cupRace(advert); } };
     this.put('results', next, h('div', { class: 'sheet' }, h('h2', {}, done ? 'Final points' : `After ${c.at + 1} of ${tracks.length}`), h('ol', { class: 'rows' }, ...rows)), h('div', { class: 'after' }, h('button', { class: 'go', type: 'button', 'data-first': true, onclick: this.click(next) }, done ? 'To the prizes' : `Next: ${TRACKS[tracks[c.at + 1]].name}`), done ? null : h('p', {}, 'Whoever came last starts in front.')));
   }
-  private podium(order: RacerId[]): void {
+  private podium(order: RacerId[], advert: Promise<void> | null): void {
     const c = this.cup!, n = order.indexOf(c.racer) + 1, { game } = this, key = cupKey(c.id, c.pace), { name } = CUPS[c.id]; if (n < (saved.cups[key] ?? 9)) save({ cups: { ...saved.cups, [key]: n } });
     void this.covered(`The ${name}`, () => {
       const tall = innerHeight > innerWidth; game.show(n <= 3 ? c.racer : order[0], tall ? 12 : 10); game.frame = tall ? [0, -0.12] : [0.16, 0];
       this.put('podium', () => this.home(), h('div', { class: 'prize' }, h('h2', {}, n === 1 ? `You won the ${name}!` : n <= 3 ? `You came ${nth(n)}` : `${RACERS[order[0]].name} wins the ${name}`), n <= 3 ? h('i', { class: `spoon ${SPOONS[n - 1]}`, 'aria-hidden': 'true' }) : null,
         h('p', {}, n <= 3 ? `The ${SPOONS[n - 1]} teaspoon is yours, with ${c.points[c.racer]} points at ${PACES[c.pace].name}.` : `You came ${nth(n)} with ${c.points[c.racer]} points. The first three win a teaspoon.`), h('div', { class: 'after' }, h('button', { class: 'go', type: 'button', 'data-first': true, onclick: this.click(() => { this.cup = null; this.garage('cup'); }) }, 'Another cup'), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.home()) }, 'Main menu'))));
       game.sound.play(n <= 3 ? 'win' : 'lose'); if (!saved.calm) this.cheer = window.setInterval(() => game.cheer(), 90);
-    });
+    }, advert);
+  }
+
+  /** Switches all sound off and on. Game sites like to have it in one press. */
+  private quiet(): HTMLElement | null {
+    if (!SITE) return null;
+    const horn = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }), wave = svg('path', { d: '' }), b = h('button', { class: 'quiet', type: 'button', 'aria-label': 'Sound', onclick: () => { if (this.stuck) return; save({ mute: !saved.mute }); this.game.sound.unlock(); this.game.loud(); show(); if (!saved.mute) this.game.sound.play('click'); } }, horn);
+    const show = (): void => { b.setAttribute('aria-pressed', String(!saved.mute)); b.title = saved.mute ? 'Sound on' : 'Sound off'; wave.setAttribute('d', saved.mute ? 'M16 9.5l5 5m0-5l-5 5' : 'M15.6 9a4.2 4.2 0 0 1 0 6M18.2 6.4a8 8 0 0 1 0 11.2'); };
+    horn.append(svg('path', { d: 'M3.5 9.2v5.6h3.6L12 19V5L7.1 9.2z', class: 'horn' }), wave); show(); return b;
   }
 
   // ---- settings
   private settings(back: () => void): void {
     const fine = FINE || this.game.controls.keys;
     const { game } = this, close = (): void => { save(); back(); };
-    const range = (name: string, key: 'sounds' | 'music'): HTMLElement => h('label', { class: 'row' }, h('span', {}, name), h('input', { type: 'range', min: 0, max: 1, step: 0.1, value: saved[key], oninput: (e) => { saved[key] = Number((e.target as HTMLInputElement).value); game.sound.set(saved.sounds, saved.music); if (key === 'sounds') game.sound.play('click'); } }));
+    const range = (name: string, key: 'sounds' | 'music'): HTMLElement => h('label', { class: 'row' }, h('span', {}, name), h('input', { type: 'range', min: 0, max: 1, step: 0.1, value: saved[key], oninput: (e) => { saved[key] = Number((e.target as HTMLInputElement).value); saved.mute = false; game.loud(); if (key === 'sounds') game.sound.play('click'); } }));
     const flip = (name: string, says: string, get: () => boolean, set: (v: boolean) => void): HTMLElement => { const b = h('button', { class: 'row switch', type: 'button', role: 'switch', 'aria-checked': String(get()), onclick: () => { set(!get()); b.setAttribute('aria-checked', String(get())); game.sound.play('click'); } }, h('span', {}, name, h('small', {}, says)), h('i', {})); return b; };
     /** A row with a few words to choose from. What the choice means is written under its name. */
     const pick = <T extends string>(name: string, now: T, all: Record<T, [name: string, says?: string]>, set: (v: T) => void): HTMLElement => {
