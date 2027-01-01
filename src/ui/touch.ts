@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { Controls } from '../input';
 import { saved } from '../save';
 import { h } from './dom';
@@ -12,7 +13,7 @@ export function pads(root: HTMLElement, c: Controls): void {
   root.addEventListener('contextmenu', (e) => e.preventDefault());
 
   wheel(root, c);
-  root.append(hold('drift', 'Drift', (on) => { c.touch.drift = on; }), hold('brake', 'Brake', (on) => { c.touch.brake = on; }));
+  root.append(hold('drift', t('Drift'), (on) => { c.touch.drift = on; }), hold('brake', t('Brake'), (on) => { c.touch.brake = on; }));
 }
 
 /** Lays out the kind of steering that was chosen, in place of the one before. */

@@ -13,10 +13,6 @@ const art = import.meta.glob('./art/*.webp', { eager: true, query: '?url', impor
 export const picture = (name: string): string => art[`./art/${name}.webp`];
 export const img = (name: string, cls = ''): HTMLImageElement => h('img', { src: picture(name), alt: '', class: cls, width: 256, height: 256, draggable: 'false' });
 
-export const clock = (t: number): string => { const c = Math.round(t * 100), m = Math.floor(c / 6000), s = Math.floor(c / 100) % 60; return `${m}:${String(s).padStart(2, '0')}.${String(c % 100).padStart(2, '0')}`; };
-export const ending = (n: number): string => (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
-export const nth = (n: number): string => n + ending(n);
-
 const NS = 'http://www.w3.org/2000/svg';
 export const svg = (tag: string, props: Record<string, string | number>): SVGElement => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(props)) e.setAttribute(k, String(v)); return e; };
 /** The road from above. Small maps and postcards are drawn from the track itself. */

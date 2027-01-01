@@ -1,0 +1,32 @@
+/* Only for Bulgarian. The English faces have no Cyrillic, and these two have the Bulgarian shapes of the letters. */
+@import '@fontsource-variable/sofia-sans-semi-condensed';
+
+/* Headings: figures, Latin letters and simple marks stay Shrikhand, everything else is the heaviest italic Bitter. */
+@font-face { font-family: Signs; font-display: swap; src: url('@fontsource/shrikhand/files/shrikhand-latin-400-normal.woff2') format('woff2'); unicode-range: U+21, U+2B-3A, U+41-5A, U+61-7A; }
+@font-face { font-family: Signs; font-display: swap; src: url('@fontsource/bitter/files/bitter-cyrillic-900-italic.woff2') format('woff2'); unicode-range: U+20, U+A0, U+400-45F; }
+
+:root { --text: 'Sofia Sans Semi Condensed Variable', 'Arial Narrow', sans-serif; --sign: Signs, 'Arial Black', serif; }
+
+/* A thick outline around Bitter grows thorns at its sharp corners. A ring of shadows has round ones. */
+:is(.garage, .places, .podium, .paused) h2, .big, .where {
+  --w: .35rem; --d: .7071; --i: .3827; --o: .9239; -webkit-text-stroke: 0; paint-order: normal;
+  text-shadow: var(--w) 0 var(--dark), 0 var(--w) var(--dark), calc(0rem - var(--w)) 0 var(--dark), 0 calc(0rem - var(--w)) var(--dark),
+    calc(var(--w) * var(--d)) calc(var(--w) * var(--d)) var(--dark), calc(var(--w) * var(--d) * -1) calc(var(--w) * var(--d)) var(--dark), calc(var(--w) * var(--d) * -1) calc(var(--w) * var(--d) * -1) var(--dark), calc(var(--w) * var(--d)) calc(var(--w) * var(--d) * -1) var(--dark),
+    calc(var(--w) * var(--o)) calc(var(--w) * var(--i)) var(--dark), calc(var(--w) * var(--i)) calc(var(--w) * var(--o)) var(--dark), calc(var(--w) * var(--i) * -1) calc(var(--w) * var(--o)) var(--dark), calc(var(--w) * var(--o) * -1) calc(var(--w) * var(--i)) var(--dark),
+    calc(var(--w) * var(--o) * -1) calc(var(--w) * var(--i) * -1) var(--dark), calc(var(--w) * var(--i) * -1) calc(var(--w) * var(--o) * -1) var(--dark), calc(var(--w) * var(--i)) calc(var(--w) * var(--o) * -1) var(--dark), calc(var(--w) * var(--o)) calc(var(--w) * var(--i) * -1) var(--dark),
+    calc(var(--w) * .6) calc(var(--w) * 1.5) 0 var(--dark);
+}
+.paused h2, .podium .prize h2 { --w: .55rem; } .big { --w: .6rem; } .big.count { --w: 1rem; -webkit-text-stroke-width: 0; } .where { --w: .7rem; }
+.big small { -webkit-text-stroke: .7rem var(--dark); paint-order: stroke fill; }
+/* The letters stand close together, and the outline eats most of a space. */
+h1, h2, .go, .box b, .card b, .speed b, .big, .where { word-spacing: .12em; } .big small { word-spacing: normal; }
+
+/* Words are longer than in English. */
+.box.green b { font-size: 2.1rem; white-space: nowrap; } .prize h2 { font-size: 4.6rem; }
+@media (max-aspect-ratio: 1/1) {
+  .box.red b { font-size: 2.7rem; } .box.green { width: 20rem; } .box.green b { font-size: 1.8rem; }
+  header h2 { font-size: 2.25rem; } .trial header h2 { font-size: 1.8rem; } .settings .sheet h2 { font-size: 2rem; } .settings .go { font-size: 1.45rem; padding-inline: 1.2rem; }
+  .card b, .cup .card b { font-size: .95rem; } .speeds { gap: .5rem; } .speed { padding-inline: .7rem; } .speed b { font-size: 1.2rem; } .where { font-size: 3.4rem; }
+  .choice button { padding-inline: .7rem; font-size: 1.4rem; } .pick { flex-wrap: wrap; gap: .4rem 1.6rem; padding: .6rem 0; }
+  .big { --w: .38rem; font-size: 2.3rem; } .big.count.away { font-size: 8rem; } .podium .prize h2 { --w: .4rem; font-size: 2.8rem; } .results .sheet h2 { font-size: 2.1rem; } .touch .hint { font-size: 1.3rem; }
+}

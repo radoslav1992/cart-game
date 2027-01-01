@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import type { ConfigEnv, UserConfig } from 'vite';
+import type { ConfigEnv, Plugin, UserConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
+import { bulgarian, english } from '../src/i18n/page';
 import site from '../vite.config';
 
 const read = (file: string): string => readFileSync(file, 'utf8');
@@ -21,5 +22,7 @@ it('the pages for game sites carry only that site, no links elsewhere and only n
     expect(out.indexOf(own)).toBeLessThan(out.indexOf('src/main.ts'));
   }
   vi.stubEnv('GD_GAME_ID', ''); expect(() => (site as (env: ConfigEnv) => UserConfig)({ mode: 'gamedistribution', command: 'build' })).toThrow('GD_GAME_ID'); vi.unstubAllEnvs();
-  expect((await (site as (env: ConfigEnv) => UserConfig)({ mode: 'production', command: 'build' })).plugins).toEqual([]);
+  // Our own page has nothing of theirs. The one thing added there is the Bulgarian page.
+  const own = await (site as (env: ConfigEnv) => UserConfig)({ mode: 'production', command: 'build' }); expect((own.plugins as Plugin[]).map((p) => p.name)).toEqual(['languages']);
+  for (const made of [english(page), bulgarian(page)]) expect(made).not.toMatch(/gamepix|gamedistribution/i);
 });

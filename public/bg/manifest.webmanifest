@@ -1,0 +1,12 @@
+{
+  "name": "Crumb Rally",
+  "short_name": "Crumb Rally",
+  "description": "Рали с колички играчки, от закуска до лягане.",
+  "lang": "bg",
+  "start_url": "/bg/",
+  "display": "fullscreen",
+  "background_color": "#2c1408",
+  "theme_color": "#2c1408",
+  "categories": ["games"],
+  "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}
