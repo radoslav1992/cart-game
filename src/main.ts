@@ -3,6 +3,7 @@ import '@fontsource/barlow-semi-condensed/latin-500.css';
 import '@fontsource/barlow-semi-condensed/latin-700.css';
 import './ui/style.css';
 import { Game } from './game';
+import { FONTS, t } from './i18n';
 import { portal } from './portal';
 import { saved } from './save';
 import { TRACKS } from './sim/tracks';
@@ -19,10 +20,10 @@ function introduce(): void {
 async function start(): Promise<void> {
   portal.start(); portal.loading(10);
   // The banner over the start line is painted with these letters, so they have to be here first.
-  await Promise.all([document.fonts.load('400 40px Shrikhand'), document.fonts.load("500 20px 'Barlow Semi Condensed'"), document.fonts.load("700 20px 'Barlow Semi Condensed'")]).catch(() => {});
+  await Promise.all(FONTS.map((f) => document.fonts.load(f, 'A1я'))).catch(() => {});
   portal.loading(30);
   let game: Game;
-  try { game = new Game(canvas); } catch { said('This game needs 3D graphics (WebGL), and this browser has them switched off. Try another browser, or switch on hardware acceleration in its settings.'); loading.classList.add('stuck'); introduce(); void portal.loaded(); return; }
+  try { game = new Game(canvas); } catch { said(t('This game needs 3D graphics (WebGL), and this browser has them switched off. Try another browser, or switch on hardware acceleration in its settings.')); loading.classList.add('stuck'); introduce(); void portal.loaded(); return; }
   portal.onHold = (on) => game.hold(on); portal.loading(50);
   await new Promise((r) => { setTimeout(r, 30); });
   game.load(TRACKS[saved.track] ? saved.track : 'breakfast');

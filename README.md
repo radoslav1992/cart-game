@@ -2,7 +2,7 @@
 
 ![Toy cars racing across a breakfast table](public/share.jpg)
 
-A toy car racing game for the browser. Eight tiny cars race through giant everyday places: a breakfast table, a back garden, a bath, a sewing table at night, a picnic beach, a workshop bench and the floor under a Christmas tree. It runs on computers, phones and tablets, with keyboard, touch or gamepad. There is nothing to install and no account to make.
+A toy car racing game for the browser. Eight tiny cars race through giant everyday places: a breakfast table, a back garden, a bath, a sewing table at night, a picnic beach, a workshop bench and the floor under a Christmas tree. It runs on computers, phones and tablets, with keyboard, touch or gamepad. There is nothing to install and no account to make. It is in English, and in Bulgarian at [`/bg/`](https://crumbrally.com/bg/).
 
 ## Play it on your computer
 
@@ -47,7 +47,16 @@ The game is only files, so it needs no database and no secrets.
 2. Keep the name `crumb-rally`. It has to match the name in `wrangler.jsonc`.
 3. Leave the build settings as they are and choose **Deploy**.
 
-Every change to `main` is then published by itself. To use your own domain, open the Worker's **Settings**, then **Domains & Routes**. After that, replace `https://crumbrally.com` in `index.html`, `public/robots.txt` and `public/sitemap.xml` with your address, so that shared links show the picture and search engines find the game.
+Every change to `main` is then published by itself. To use your own domain, open the Worker's **Settings**, then **Domains & Routes**. After that, replace `https://crumbrally.com` in `index.html`, `src/i18n/page.ts`, `public/robots.txt` and `public/sitemap.xml` with your address, so that shared links show the picture and search engines find the game.
+
+## Bulgarian
+
+The same game at two addresses: `/` is English and `/bg/` is Bulgarian. Browsers that are set to Bulgarian are led to `/bg/` by themselves. A link on the title screen changes the language, and that choice is remembered. Results are shared between the two.
+
+- English texts are the keys: `t('Lap {0} of {1}', 2, 4)`. Their Bulgarian versions are in `src/i18n/bg.ts`. Names in the tables of `src/sim/` stay English there and are translated where they are shown.
+- `vite.config.ts` makes the Bulgarian page from `index.html`. Its own "not found" page and home screen entry are in `public/bg/`.
+- `src/i18n/bg.css` has the Cyrillic letters and the sizes for longer words. Only Bulgarian visitors download these files.
+- A new text needs a line in `bg.ts`. `npm test` names every text that has none.
 
 ## Versions for game sites
 
@@ -60,7 +69,7 @@ GD_GAME_ID=... npm run build:gamedistribution      # into dist-gamedistribution/
 
 `GD_GAME_ID` is the game's number in the GameDistribution dashboard. It is not a secret. Zip what is inside the folder, so that `index.html` is at the top of the zip, and upload it.
 
-Players see an advert only between races, never during one, and the site decides how often. GameDistribution also has one at the first press in the menu. If a site's script is missing, blocked or silent, the game simply goes on. All of this is in `src/portal.ts`, and the lines for the page are in `vite.config.ts`. The version on our own address has none of it.
+Players see an advert only between races, never during one, and the site decides how often. GameDistribution also has one at the first press in the menu. If a site's script is missing, blocked or silent, the game simply goes on. These versions are in English only. All of this is in `src/portal.ts`, and the lines for the page are in `vite.config.ts`. The version on our own address has none of it.
 
 ## Work on it
 
@@ -76,6 +85,7 @@ npm test        # drives whole races without graphics, in about 25 seconds
 | `src/ui/` | Menus and the race display |
 | `src/audio/` | Sounds and music, all made by code while you play |
 | `src/game.ts` | Ties these together, frame by frame |
+| `src/i18n/` | The game in Bulgarian |
 | `src/portal.ts` | Adverts and pauses on game sites |
 | `scripts/` | Retakes the menu pictures, the share picture and the icon |
 

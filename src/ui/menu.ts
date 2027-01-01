@@ -1,17 +1,20 @@
 import type { Game, Setup } from '../game';
 import { trackOf } from '../game';
+import { clock, decimal, nth, other, t } from '../i18n';
 import type { Nav } from '../input';
 import { portal, SITE } from '../portal';
 import { cupKey, save, saved, type Aid, type Quality, type Wheel } from '../save';
 import { ITEMS, PACES, POINTS, RACERS, RACER_IDS, type ItemId, type PaceId, type RacerId } from '../sim/config';
 import { CHAMPIONS, SPOONS, spoonOf } from '../sim/champions';
 import { CUPS, TRACKS, TRACK_IDS, type CupId, type TrackId } from '../sim/tracks';
-import { clock, h, img, map, nth, svg } from './dom';
+import { h, img, map, svg } from './dom';
 import { Hud } from './hud';
 
 type Mode = 'race' | 'cup' | 'trial';
 interface Cup { id: CupId; pace: PaceId; racer: RacerId; at: number; points: Record<RacerId, number>; grid?: RacerId[] }
-const TIPS = ['Steer into a drift for bigger sparks and a longer boost.', 'Stay close behind another car and it pulls you along.', 'Jam behind you stops a marble.', 'Hold look back and use a marble to roll it behind you.', 'Tap drift as you leave a ramp for a trick.', 'Crumbs make you faster. A crash costs you three.', 'Let go of the gas in a tight bend. It costs less than the edge.', 'A bubble takes the next hit for you.'];
+const TIPS = [t('Steer into a drift for bigger sparks and a longer boost.'), t('Stay close behind another car and it pulls you along.'), t('Jam behind you stops a marble.'), t('Hold look back and use a marble to roll it behind you.'), t('Tap drift as you leave a ramp for a trick.'), t('Crumbs make you faster. A crash costs you three.'), t('Let go of the gas in a tight bend. It costs less than the edge.'), t('A bubble takes the next hit for you.')];
+/** Names of tracks, cups, cars and speeds are kept in English, and said in the language of the page. */
+const spoon = (i: number): string => t(SPOONS[i]), driver = (id: RacerId): string => t(RACERS[id].name), pace = (id: PaceId): string => t(PACES[id].name);
 const FINE = !matchMedia('(pointer: coarse)').matches;
 
 /** The menus: which screen is up, and what its buttons do. */
@@ -64,9 +67,9 @@ export class Menu {
   title(): void {
     this.cup = null; this.game.demo();
     const box = (cls: string, name: string, says: string, f: () => void, first = false): HTMLElement => h('button', { class: `box ${cls}`, type: 'button', 'data-first': first, onclick: this.click(() => this.rest('Crumb Rally', f, portal.welcome())) }, h('span', { class: 'tray' }, h('span', {}, says)), h('span', { class: 'sleeve' }, h('b', {}, name)));
-    this.put('title', null, h('h1', {}, h('span', {}, 'Crumb'), ' ', h('span', {}, 'Rally')), h('p', { class: 'line' }, 'Toy car racing, from breakfast to bedtime'),
-      h('nav', { class: 'boxes' }, box('red', 'Race', 'One track, seven rivals', () => this.garage('race'), true), box('blue', 'Cup', 'Four or seven tracks, points for every place', () => this.garage('cup')), box('green', 'Time trial', 'Beat the champion for a teaspoon', () => this.garage('trial')),
-        h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.settings(() => this.lift(null))) }, 'Settings')), this.quiet());
+    this.put('title', null, h('h1', {}, h('span', {}, 'Crumb'), ' ', h('span', {}, 'Rally')), h('p', { class: 'line' }, t('Toy car racing, from breakfast to bedtime')),
+      h('nav', { class: 'boxes' }, box('red', t('Race'), t('One track, seven rivals'), () => this.garage('race'), true), box('blue', t('Cup'), t('Four or seven tracks, points for every place'), () => this.garage('cup')), box('green', t('Time trial'), t('Beat the champion for a teaspoon'), () => this.garage('trial')),
+        h('div', { class: 'pair' }, h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.settings(() => this.lift(null))) }, t('Settings')), other && h('a', { class: 'plain', href: other.href, lang: other.lang, hreflang: other.lang }, other.name))), this.quiet());
   }
 
   // ---- choosing a car
@@ -74,35 +77,35 @@ export class Menu {
     this.mode = mode; const { game } = this, tall = innerHeight > innerWidth;
     const name = h('h2', { class: 'name' }), who = h('p', { class: 'who' }), stats = h('dl', { class: 'stats' });
     const pick = (id: RacerId): void => {
-      saved.racer = id; const r = RACERS[id]; name.textContent = r.name; who.textContent = `${r.animal}, in the ${r.car}`;
-      stats.replaceChildren(...([['Top speed', r.speed], ['Pick-up', r.pickup], ['Turning', r.turning], ['Weight', r.weight]] as const).flatMap(([k, n]) => [h('dt', {}, k), h('dd', { 'aria-label': `${n} of 5` }, ...Array.from({ length: 5 }, (_, i) => h('i', { class: i < n ? 'on' : '' })))]));
+      saved.racer = id; const r = RACERS[id]; name.textContent = t(r.name); who.textContent = t('{0}, in the {1}', t(r.animal), t(r.car));
+      stats.replaceChildren(...([[t('Top speed'), r.speed], [t('Pick-up'), r.pickup], [t('Turning'), r.turning], [t('Weight'), r.weight]] as const).flatMap(([k, n]) => [h('dt', {}, k), h('dd', { 'aria-label': t('{0} of 5', n) }, ...Array.from({ length: 5 }, (_, i) => h('i', { class: i < n ? 'on' : '' })))]));
       caps.forEach((c, i) => { const on = RACER_IDS[i] === id; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); game.show(id, tall ? 11 : 9.5); game.frame = tall ? [0, -0.2] : [0.17, -0.02];
     };
-    const caps = RACER_IDS.map((id) => h('button', { class: 'cap', type: 'button', style: `--c:${RACERS[id].color}`, 'aria-label': `${RACERS[id].name}, ${RACERS[id].animal}`, 'data-first': id === saved.racer, onclick: () => { if (id !== saved.racer) { game.sound.play('land', 0.7); pick(id); } }, onfocus: () => { if (id !== saved.racer) { game.sound.play('land', 0.7); pick(id); } } }, h('span', { class: 'disc' }, img(`face-${id}`))));
+    const caps = RACER_IDS.map((id) => h('button', { class: 'cap', type: 'button', style: `--c:${RACERS[id].color}`, 'aria-label': `${driver(id)}, ${t(RACERS[id].animal)}`, 'data-first': id === saved.racer, onclick: () => { if (id !== saved.racer) { game.sound.play('land', 0.7); pick(id); } }, onfocus: () => { if (id !== saved.racer) { game.sound.play('land', 0.7); pick(id); } } }, h('span', { class: 'disc' }, img(`face-${id}`))));
     const next = (): void => { save(); this.places(); }, home = (): void => { save(); this.title(); };
-    this.put('garage', home, h('header', {}, this.leave(home), h('h2', {}, 'Pick a car')), h('div', { class: 'caps' }, ...caps), h('div', { class: 'plate' }, name, who, stats, h('button', { class: 'go', type: 'button', onclick: this.click(next) }, mode === 'cup' ? 'Choose a speed' : 'Choose a track')));
+    this.put('garage', home, h('header', {}, this.leave(home), h('h2', {}, t('Pick a car'))), h('div', { class: 'caps' }, ...caps), h('div', { class: 'plate' }, name, who, stats, h('button', { class: 'go', type: 'button', onclick: this.click(next) }, mode === 'cup' ? t('Choose a speed') : t('Choose a track'))));
     pick(saved.racer);
   }
-  private leave(f: () => void): HTMLElement { return h('button', { class: 'back', type: 'button', 'aria-label': 'Back', onclick: this.click(f) }, h('i', {})); }
+  private leave(f: () => void): HTMLElement { return h('button', { class: 'back', type: 'button', 'aria-label': t('Back'), onclick: this.click(f) }, h('i', {})); }
 
   // ---- choosing a track and a speed
   private places(): void {
-    const { mode } = this, best = h('p', { class: 'blurb' }), start = h('button', { class: 'go', type: 'button' }, mode === 'cup' ? 'Start the cup' : 'Start');
-    const cards = TRACK_IDS.map((id, i) => h('button', { class: `card ${id}`, type: 'button', 'data-first': mode !== 'cup' && id === saved.track, style: `--r:${[-1.6, 1.1, -0.8, 1.3, -1.1, 1.7, -0.5][i]}deg`, onfocus: () => choose(id), onclick: () => choose(id) }, map(trackOf(id), 13), h('b', {}, TRACKS[id].name), mode === 'trial' && spoonOf(id, saved.records[id]?.time) < 3 && h('i', { class: `spoon small ${SPOONS[spoonOf(id, saved.records[id]?.time)]}`, 'aria-label': `${SPOONS[spoonOf(id, saved.records[id]?.time)]} teaspoon` })));
-    const speeds = (Object.keys(PACES) as PaceId[]).map((id) => h('button', { class: 'speed', type: 'button', 'data-first': mode === 'cup' && id === saved.pace, onclick: () => pace(id), onfocus: () => pace(id) }, h('b', {}, PACES[id].name), h('span', {}, PACES[id].blurb)));
+    const { mode } = this, best = h('p', { class: 'blurb' }), start = h('button', { class: 'go', type: 'button' }, mode === 'cup' ? t('Start the cup') : t('Start'));
+    const cards = TRACK_IDS.map((id, i) => h('button', { class: `card ${id}`, type: 'button', 'data-first': mode !== 'cup' && id === saved.track, style: `--r:${[-1.6, 1.1, -0.8, 1.3, -1.1, 1.7, -0.5][i]}deg`, onfocus: () => choose(id), onclick: () => choose(id) }, map(trackOf(id), 13), h('b', {}, t(TRACKS[id].name)), mode === 'trial' && spoonOf(id, saved.records[id]?.time) < 3 && h('i', { class: `spoon small ${SPOONS[spoonOf(id, saved.records[id]?.time)]}`, 'aria-label': t('{0} teaspoon', spoon(spoonOf(id, saved.records[id]?.time))) })));
+    const speeds = (Object.keys(PACES) as PaceId[]).map((id) => h('button', { class: 'speed', type: 'button', 'data-first': mode === 'cup' && id === saved.pace, onclick: () => drive(id), onfocus: () => drive(id) }, h('b', {}, pace(id)), h('span', {}, t(PACES[id].blurb))));
     const note = (): void => {
-      if (mode === 'cup') { const n = saved.cups[cupKey(saved.cup, saved.pace)], at = `Your best in the ${CUPS[saved.cup].name} at ${PACES[saved.pace].name}`; best.textContent = n ? (n <= 3 ? `${at}: the ${SPOONS[n - 1]} teaspoon.` : `${at}: ${nth(n)}.`) : 'The first three win a teaspoon: golden, silver or copper.'; return; }
-      const r = saved.records[saved.track], p = saved.places[`${saved.track}-${saved.pace}`]; if (mode === 'trial') { const { racer, drives } = CHAMPIONS[saved.track], next = spoonOf(saved.track, r?.time) - 1; best.replaceChildren(r ? h('strong', {}, `Your best is ${clock(r.time)}, with ${RACERS[r.racer].name}. `) : '', next < 0 ? 'The golden teaspoon is yours. Now beat yourself.' : `${RACERS[racer].name} holds the ${SPOONS[next]} teaspoon with ${clock(drives[next][2])}. Beat that and it is yours.`); return; }
-      best.replaceChildren(TRACKS[saved.track].blurb, h('strong', {}, p ? ` Your best at ${PACES[saved.pace].name} is ${nth(p)}.` : ''));
+      if (mode === 'cup') { const n = saved.cups[cupKey(saved.cup, saved.pace)], at = [t(CUPS[saved.cup].name), pace(saved.pace)]; best.textContent = n ? (n <= 3 ? t('Your best in the {0} at {1}: the {2} teaspoon.', ...at, spoon(n - 1)) : t('Your best in the {0} at {1}: {2}.', ...at, nth(n))) : t('The first three win a teaspoon: golden, silver or copper.'); return; }
+      const r = saved.records[saved.track], p = saved.places[`${saved.track}-${saved.pace}`]; if (mode === 'trial') { const { racer, drives } = CHAMPIONS[saved.track], next = spoonOf(saved.track, r?.time) - 1; best.replaceChildren(r ? h('strong', {}, `${t('Your best is {0}, with {1}.', clock(r.time), driver(r.racer))} `) : '', next < 0 ? t('The golden teaspoon is yours. Now beat yourself.') : t('{0} holds the {1} teaspoon with {2}. Beat that and it is yours.', driver(racer), spoon(next), clock(drives[next][2]))); return; }
+      best.replaceChildren(t(TRACKS[saved.track].blurb), h('strong', {}, p ? ` ${t('Your best at {0} is {1}.', pace(saved.pace), nth(p))}` : ''));
     };
     const mark = (list: HTMLElement[], at: number): void => list.forEach((e, i) => { e.classList.toggle('on', i === at); e.setAttribute('aria-pressed', String(i === at)); });
-    const choose = (id: TrackId): void => { if (saved.track !== id) this.game.sound.play('move'); saved.track = id; mark(cards, TRACK_IDS.indexOf(id)); note(); }, pace = (id: PaceId): void => { if (saved.pace !== id) this.game.sound.play('move'); saved.pace = id; mark(speeds, Object.keys(PACES).indexOf(id)); note(); };
+    const choose = (id: TrackId): void => { if (saved.track !== id) this.game.sound.play('move'); saved.track = id; mark(cards, TRACK_IDS.indexOf(id)); note(); }, drive = (id: PaceId): void => { if (saved.pace !== id) this.game.sound.play('move'); saved.pace = id; mark(speeds, Object.keys(PACES).indexOf(id)); note(); };
     start.addEventListener('click', this.click(() => { save(); if (mode === 'cup') { this.cup = { id: saved.cup, pace: saved.pace, racer: saved.racer, at: 0, points: Object.fromEntries(RACER_IDS.map((r) => [r, 0])) as Record<RacerId, number> }; this.cupRace(); } else void this.race({ track: saved.track, racer: saved.racer, pace: mode === 'trial' ? 'dash' : saved.pace, trial: mode === 'trial' }); }));
     const back = (): void => { save(); this.garage(mode); };
-    const cups = (Object.keys(CUPS) as CupId[]).map((id) => h('button', { class: 'speed', type: 'button', onclick: () => cup(id), onfocus: () => cup(id) }, h('b', {}, CUPS[id].name), h('span', {}, CUPS[id].blurb)));
+    const cups = (Object.keys(CUPS) as CupId[]).map((id) => h('button', { class: 'speed', type: 'button', onclick: () => cup(id), onfocus: () => cup(id) }, h('b', {}, t(CUPS[id].name)), h('span', {}, t(CUPS[id].blurb))));
     const cup = (id: CupId): void => { if (saved.cup !== id) this.game.sound.play('move'); saved.cup = id; mark(cups, Object.keys(CUPS).indexOf(id)); cards.forEach((c, i) => c.classList.toggle('out', !CUPS[id].tracks.includes(TRACK_IDS[i]))); note(); };
-    this.put(`places ${mode}`, back, h('header', {}, this.leave(back), h('h2', {}, mode === 'cup' ? 'Pick a cup' : mode === 'trial' ? 'Time trial' : 'Pick a track')), mode === 'cup' ? h('div', { class: 'speeds cups', role: 'group', 'aria-label': 'Cup' }, ...cups) : null, h('div', { class: 'cards' }, ...cards), mode === 'trial' ? null : h('div', { class: 'speeds', role: 'group', 'aria-label': 'Speed' }, ...speeds), h('div', { class: 'foot' }, best, start));
-    choose(saved.track); pace(saved.pace); if (mode === 'cup') cup(saved.cup); if (mode === 'cup') cards.forEach((c, i) => { c.classList.remove('on'); (c as HTMLButtonElement).disabled = true; c.removeAttribute('aria-pressed'); c.querySelector('b')!.textContent = `${i + 1}. ${TRACKS[TRACK_IDS[i]].name}`; });
+    this.put(`places ${mode}`, back, h('header', {}, this.leave(back), h('h2', {}, mode === 'cup' ? t('Pick a cup') : mode === 'trial' ? t('Time trial') : t('Pick a track'))), mode === 'cup' ? h('div', { class: 'speeds cups', role: 'group', 'aria-label': t('Cup') }, ...cups) : null, h('div', { class: 'cards' }, ...cards), mode === 'trial' ? null : h('div', { class: 'speeds', role: 'group', 'aria-label': t('Speed') }, ...speeds), h('div', { class: 'foot' }, best, start));
+    choose(saved.track); drive(saved.pace); if (mode === 'cup') cup(saved.cup); if (mode === 'cup') cards.forEach((c, i) => { c.classList.remove('on'); (c as HTMLButtonElement).disabled = true; c.removeAttribute('aria-pressed'); c.querySelector('b')!.textContent = `${i + 1}. ${t(TRACKS[TRACK_IDS[i]].name)}`; });
   }
 
   // ---- racing
@@ -110,7 +113,7 @@ export class Menu {
     const { game } = this; portal.drive();
     // Phones only tell how they are held after a press, so this may not wait.
     if (!FINE && !game.controls.keys && saved.wheel === 'tilt') void game.controls.tilt.start(); else game.controls.tilt.stop();
-    await this.covered(TRACKS[s.track].name, () => {
+    await this.covered(t(TRACKS[s.track].name), () => {
       this.lift(null); this.put('driving', null); this.screen!.hidden = true; game.begin(s); const race = game.race!, you = race.you!;
       this.hud = new Hud(race, you, !!s.trial, game.controls, (x) => game.sound.play(x, x === 'tick' ? 1 : 0.8), () => this.pause()); this.root.insertBefore(this.hud.root, this.cloth); (document.activeElement as HTMLElement | null)?.blur();
     }, advert);
@@ -123,54 +126,54 @@ export class Menu {
     const { game } = this; if (this.over || this.busy || !game.race || game.race.you?.done) return;
     game.paused = true; game.controls.driving = false; game.sound.drive(null, null, 0); const hud = this.hud!; hud.root.classList.add('still');
     const resume = (): void => { this.lift(null); hud.root.classList.remove('still'); game.paused = false; game.controls.clear(); game.controls.driving = true; (document.activeElement as HTMLElement | null)?.blur(); };
-    const show = (): void => { this.layer('paused', resume, h('h2', {}, 'Paused'), h('button', { class: 'go', type: 'button', 'data-first': true, onclick: this.click(resume) }, 'Keep driving'), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.again()) }, 'Start this race again'), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.settings(show)) }, 'Settings'), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.home()) }, this.cup ? 'Leave the cup' : 'Leave the race'), ...(SITE ? [this.quiet()!] : [])); };
+    const show = (): void => { this.layer('paused', resume, h('h2', {}, t('Paused')), h('button', { class: 'go', type: 'button', 'data-first': true, onclick: this.click(resume) }, t('Keep driving')), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.again()) }, t('Start this race again')), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.settings(show)) }, t('Settings')), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.home()) }, this.cup ? t('Leave the cup') : t('Leave the race')), ...(SITE ? [this.quiet()!] : [])); };
     show();
   }
 
   private finish(): void {
     const { game, cup } = this, race = game.race!, you = race.you!, s = game.setup!; save({ seen: true }); game.controls.driving = false;
-    const go = (text: string, f: () => void, first = false): HTMLElement => h('button', { class: first ? 'go' : 'plain', type: 'button', 'data-first': first, onclick: this.click(f) }, text), again = (): void => { void this.race({ ...s }, portal.advert()); }, other = (): void => this.rest('Pick a track', () => { this.lift(null); this.game.show(saved.racer); this.places(); }), home = (): void => this.home();
+    const go = (text: string, f: () => void, first = false): HTMLElement => h('button', { class: first ? 'go' : 'plain', type: 'button', 'data-first': first, onclick: this.click(f) }, text), again = (): void => { void this.race({ ...s }, portal.advert()); }, another = (): void => this.rest(t('Pick a track'), () => { this.lift(null); this.game.show(saved.racer); this.places(); }), home = (): void => this.home();
     if (s.trial) {
       const { best, old } = game.keep(you), gap = old ? you.time - old : 0;
-      this.put('results', home, h('div', { class: 'sheet' }, h('h2', {}, best ? (old ? 'New best!' : 'On the board!') : 'Not this time'), h('p', { class: 'huge' }, clock(you.time)), old ? h('p', {}, `${Math.abs(gap).toFixed(2)} seconds ${gap < 0 ? 'faster than before' : 'slower than your best'}`) : null,
+      this.put('results', home, h('div', { class: 'sheet' }, h('h2', {}, best ? (old ? t('New best!') : t('On the board!')) : t('Not this time')), h('p', { class: 'huge' }, clock(you.time)), old ? h('p', {}, gap < 0 ? t('{0} seconds faster than before', decimal(-gap, 2)) : t('{0} seconds slower than your best', decimal(gap, 2))) : null,
         ...this.spoons(s.track, you.time, old),
-        h('ol', { class: 'laps' }, ...you.laps.map((t, i) => h('li', { class: t === Math.min(...you.laps) ? 'top' : '' }, `Lap ${i + 1}`, h('span', {}, clock(t)))))), h('div', { class: 'after' }, go('Try again', again, true), go('Another track', other), go('Main menu', home)));
+        h('ol', { class: 'laps' }, ...you.laps.map((lap, i) => h('li', { class: lap === Math.min(...you.laps) ? 'top' : '' }, t('Lap {0}', i + 1), h('span', {}, clock(lap)))))), h('div', { class: 'after' }, go(t('Try again'), again, true), go(t('Another track'), another), go(t('Main menu'), home)));
       return;
     }
     const order = race.results(), won = you.rank === 1;
     if (cup) order.forEach(({ car }, i) => { cup.points[car.racer] += POINTS[i]; });
     else { const k = `${s.track}-${s.pace}`; if (you.rank < (saved.places[k] ?? 9)) save({ places: { ...saved.places, [k]: you.rank } }); }
-    const rows = order.map(({ car, time }, i) => h('li', { class: car === you ? 'you' : '' }, h('b', {}, String(i + 1)), img(`face-${car.racer}`), h('span', {}, RACERS[car.racer].name), h('time', {}, cup ? `+${POINTS[i]}` : i ? `+${(time - order[0].time).toFixed(2)}` : clock(time))));
-    const head = won ? 'You won!' : you.rank <= 3 ? `${nth(you.rank)}, well driven` : `You came ${nth(you.rank)}`;
+    const rows = order.map(({ car, time }, i) => h('li', { class: car === you ? 'you' : '' }, h('b', {}, String(i + 1)), img(`face-${car.racer}`), h('span', {}, driver(car.racer)), h('time', {}, cup ? `+${POINTS[i]}` : i ? `+${decimal(time - order[0].time, 2)}` : clock(time))));
+    const head = won ? t('You won!') : you.rank <= 3 ? t('{0}, well driven', nth(you.rank)) : t('You came {0}', nth(you.rank));
     const next = (): void => { if (cup) this.standings(order.map((o) => o.car.racer)); };
-    this.put('results', cup ? next : home, h('div', { class: 'sheet' }, h('h2', {}, head), h('ol', { class: 'rows' }, ...rows)), h('div', { class: 'after' }, ...(cup ? [go('See the points', next, true)] : [go('Race again', again, true), go('Another track', other), go('Main menu', home)])));
+    this.put('results', cup ? next : home, h('div', { class: 'sheet' }, h('h2', {}, head), h('ol', { class: 'rows' }, ...rows)), h('div', { class: 'after' }, ...(cup ? [go(t('See the points'), next, true)] : [go(t('Race again'), again, true), go(t('Another track'), another), go(t('Main menu'), home)])));
   }
 
   /** The three teaspoons with their times, and what this drive did about them. */
   private spoons(id: TrackId, time: number, old: number | null): HTMLElement[] {
     const now = spoonOf(id, time), was = spoonOf(id, old ?? undefined), { racer, drives } = CHAMPIONS[id], next = Math.min(now, was) - 1;
-    const says = now < was ? `The ${SPOONS[now]} teaspoon is yours!` : next >= 0 ? `${(time - drives[next][2]).toFixed(2)} seconds short of ${RACERS[racer].name} and the ${SPOONS[next]} teaspoon` : '';
+    const says = now < was ? t('The {0} teaspoon is yours!', spoon(now)) : next >= 0 ? t('{0} seconds short of {1} and the {2} teaspoon', decimal(time - drives[next][2], 2), driver(racer), spoon(next)) : '';
     if (now < was) setTimeout(() => this.game.sound.play('win'), 500);
     return [h('ul', { class: 'spoons' }, ...SPOONS.map((s, i) => h('li', { class: i >= Math.min(now, was) ? (i === now && now < was ? 'won new' : 'won') : '' }, h('i', { class: `spoon small ${s}`, 'aria-hidden': 'true' }), h('span', {}, clock(drives[i][2]))))), ...(says ? [h('p', { class: 'says' }, says)] : [])];
   }
 
   private standings(last: RacerId[]): void {
     const c = this.cup!, rank = (r: RacerId): number => last.indexOf(r), order = [...RACER_IDS].sort((a, b) => c.points[b] - c.points[a] || rank(a) - rank(b)), { tracks } = CUPS[c.id], done = c.at === tracks.length - 1; c.grid = [...last].reverse();
-    const rows = order.map((r, i) => h('li', { class: r === c.racer ? 'you' : '' }, h('b', {}, String(i + 1)), img(`face-${r}`), h('span', {}, RACERS[r].name), h('time', {}, String(c.points[r]))));
+    const rows = order.map((r, i) => h('li', { class: r === c.racer ? 'you' : '' }, h('b', {}, String(i + 1)), img(`face-${r}`), h('span', {}, driver(r)), h('time', {}, String(c.points[r]))));
     const next = (): void => { const advert = portal.advert(); if (done) this.podium(order, advert); else { c.at++; this.cupRace(advert); } };
-    this.put('results', next, h('div', { class: 'sheet' }, h('h2', {}, done ? 'Final points' : `After ${c.at + 1} of ${tracks.length}`), h('ol', { class: 'rows' }, ...rows)), h('div', { class: 'after' }, h('button', { class: 'go', type: 'button', 'data-first': true, onclick: this.click(next) }, done ? 'To the prizes' : `Next: ${TRACKS[tracks[c.at + 1]].name}`), done ? null : h('p', {}, 'Whoever came last starts in front.')));
+    this.put('results', next, h('div', { class: 'sheet' }, h('h2', {}, done ? t('Final points') : t('After {0} of {1}', c.at + 1, tracks.length)), h('ol', { class: 'rows' }, ...rows)), h('div', { class: 'after' }, h('button', { class: 'go', type: 'button', 'data-first': true, onclick: this.click(next) }, done ? t('To the prizes') : t('Next: {0}', t(TRACKS[tracks[c.at + 1]].name))), done ? null : h('p', {}, t('Whoever came last starts in front.'))));
   }
   private podium(order: RacerId[], advert: Promise<void> | null): void {
-    const c = this.cup!, n = order.indexOf(c.racer) + 1, { game } = this, key = cupKey(c.id, c.pace), { name } = CUPS[c.id]; if (n < (saved.cups[key] ?? 9)) save({ cups: { ...saved.cups, [key]: n } });
-    void this.covered(`The ${name}`, () => {
+    const c = this.cup!, n = order.indexOf(c.racer) + 1, { game } = this, key = cupKey(c.id, c.pace), name = t(CUPS[c.id].name); if (n < (saved.cups[key] ?? 9)) save({ cups: { ...saved.cups, [key]: n } });
+    void this.covered(t('The {0}', name), () => {
       const tall = innerHeight > innerWidth; game.show(n <= 3 ? c.racer : order[0], tall ? 12 : 10); game.frame = tall ? [0, -0.12] : [0.16, 0];
-      this.put('podium', () => this.home(), h('div', { class: 'prize' }, h('h2', {}, n === 1 ? `You won the ${name}!` : n <= 3 ? `You came ${nth(n)}` : `${RACERS[order[0]].name} wins the ${name}`), n <= 3 ? h('i', { class: `spoon ${SPOONS[n - 1]}`, 'aria-hidden': 'true' }) : null,
-        h('p', {}, n <= 3 ? `The ${SPOONS[n - 1]} teaspoon is yours, with ${c.points[c.racer]} points at ${PACES[c.pace].name}.` : `You came ${nth(n)} with ${c.points[c.racer]} points. The first three win a teaspoon.`), h('div', { class: 'after' }, h('button', { class: 'go', type: 'button', 'data-first': true, onclick: this.click(() => { this.cup = null; this.garage('cup'); }) }, 'Another cup'), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.home()) }, 'Main menu'))));
+      this.put('podium', () => this.home(), h('div', { class: 'prize' }, h('h2', {}, n === 1 ? t('You won the {0}!', name) : n <= 3 ? t('You came {0}', nth(n)) : t('{0} wins the {1}', driver(order[0]), name)), n <= 3 ? h('i', { class: `spoon ${SPOONS[n - 1]}`, 'aria-hidden': 'true' }) : null,
+        h('p', {}, n <= 3 ? t('The {0} teaspoon is yours, with {1} points at {2}.', spoon(n - 1), c.points[c.racer], pace(c.pace)) : t('You came {0} with {1} points. The first three win a teaspoon.', nth(n), c.points[c.racer])), h('div', { class: 'after' }, h('button', { class: 'go', type: 'button', 'data-first': true, onclick: this.click(() => { this.cup = null; this.garage('cup'); }) }, t('Another cup')), h('button', { class: 'plain', type: 'button', onclick: this.click(() => this.home()) }, t('Main menu')))));
       game.sound.play(n <= 3 ? 'win' : 'lose'); if (!saved.calm) this.cheer = window.setInterval(() => game.cheer(), 90);
     }, advert);
   }
 
-  /** Switches all sound off and on. Game sites like to have it in one press. */
+  /** Switches all sound off and on. Game sites like to have it in one press. They get the game in English only. */
   private quiet(): HTMLElement | null {
     if (!SITE) return null;
     const horn = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }), wave = svg('path', { d: '' }), b = h('button', { class: 'quiet', type: 'button', 'aria-label': 'Sound', onclick: () => { if (this.stuck) return; save({ mute: !saved.mute }); this.game.sound.unlock(); this.game.loud(); show(); if (!saved.mute) this.game.sound.play('click'); } }, horn);
@@ -190,17 +193,17 @@ export class Menu {
       const list = ids.map((id) => h('button', { type: 'button', class: id === now ? 'on' : '', 'aria-pressed': String(id === now), onclick: () => { set(id); says.textContent = all[id][1] ?? ''; list.forEach((b, i) => { b.classList.toggle('on', ids[i] === id); b.setAttribute('aria-pressed', String(ids[i] === id)); }); game.sound.play('click'); } }, all[id][0]));
       return h('div', { class: `row pick${all[now][1] ? ' long' : ''}` }, h('span', {}, name, all[now][1] ? says : null), h('div', { class: 'choice', role: 'group', 'aria-label': name }, ...list));
     };
-    const aid = pick<Aid>('Steering help', saved.aid, { lots: ['Lots', 'Follows the bends. You move left and right across the road.'], some: ['Some', 'Only turns you away from the edge of the road.'], off: ['Off', 'You do all of the steering.'] }, (v) => { saved.aid = v; game.helpful(); });
-    const wheel = fine ? null : pick<Wheel>('Steer with', saved.wheel, { arrows: ['Arrows', 'One under each thumb, with Drift between them.'], thumb: ['Thumb', 'Slide anywhere on the screen.'], tilt: ['Tilt', 'Turn the phone like a wheel. Your thumb still works too.'] }, (v) => {
+    const aid = pick<Aid>(t('Steering help'), saved.aid, { lots: [t('Lots'), t('Follows the bends. You move left and right across the road.')], some: [t('Some'), t('Only turns you away from the edge of the road.')], off: [t('Off'), t('You do all of the steering.')] }, (v) => { saved.aid = v; game.helpful(); });
+    const wheel = fine ? null : pick<Wheel>(t('Steer with'), saved.wheel, { arrows: [t('Arrows'), t('One under each thumb, with Drift between them.')], thumb: [t('Thumb'), t('Slide anywhere on the screen.')], tilt: [t('Tilt'), t('Turn the phone like a wheel. Your thumb still works too.')] }, (v) => {
       saved.wheel = v; this.hud?.wheel(); const { tilt } = game.controls; if (v !== 'tilt') { tilt.stop(); return; }
-      void tilt.start().then((ok) => { if (!ok) wheel!.querySelector('small')!.textContent = 'This phone does not say how it is held. Your thumb still works.'; });
+      void tilt.start().then((ok) => { if (!ok) wheel!.querySelector('small')!.textContent = t('This phone does not say how it is held. Your thumb still works.'); });
     });
-    const picture = pick<Quality>('Picture', saved.quality, { auto: ['Auto'], high: ['Best'], medium: ['Good'], low: ['Fast'] }, (v) => { saved.quality = v; if (v === 'auto') saved.step = 0; game.quality(v); });
-    const keys: [string, string][] = fine ? [['Drive and brake', '↑ ↓ or W S'], ['Steer', '← → or A D'], ['Hop and drift', 'Space or Shift'], ['Use a sweet', 'E or Enter'], ['Look back', 'Q'], ['Pause', 'Esc']] : [['Drive', 'By itself'], ['Hop and drift', 'Hold Drift'], ['Use a sweet', 'Tap it']];
-    const pads: [string, string][] = fine ? [['Gamepad', 'A drive, B brake, bumpers drift, X sweet']] : [];
-    this.layer('settings', close, h('div', { class: 'sheet' }, h('header', {}, h('h2', {}, 'Settings'), h('button', { class: 'go small', type: 'button', 'data-first': true, onclick: this.click(close) }, 'Done')),
-      h('div', { class: 'cols' }, h('div', {}, wheel, wheel && aid, range('Sounds', 'sounds'), range('Music', 'music'), wheel ? null : aid, flip('Calm camera', 'No shaking, tilting or rushing', () => saved.calm, (v) => { saved.calm = v; }), fine ? null : flip('Buzz', 'A short shake for sparks and bumps', () => saved.buzz, (v) => { saved.buzz = v; }), picture),
-        h('div', {}, h('dl', { class: 'keys' }, ...[...keys, ...pads].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])), h('ul', { class: 'sweets' }, ...(Object.keys(ITEMS) as ItemId[]).filter((i) => i !== 'sugar3').map((i) => h('li', {}, img(`item-${i}`), h('span', {}, h('b', {}, ITEMS[i].name), ITEMS[i].does))))))));
+    const picture = pick<Quality>(t('Picture'), saved.quality, { auto: [t('Auto')], high: [t('Best')], medium: [t('Good')], low: [t('Fast')] }, (v) => { saved.quality = v; if (v === 'auto') saved.step = 0; game.quality(v); });
+    const keys: [string, string][] = fine ? [[t('Drive and brake'), t('↑ ↓ or W S')], [t('Steer'), t('← → or A D')], [t('Hop and drift'), t('Space or Shift')], [t('Use a sweet'), t('E or Enter')], [t('Look back'), 'Q'], [t('Pause'), 'Esc']] : [[t('Drive'), t('By itself')], [t('Hop and drift'), t('Hold Drift')], [t('Use a sweet'), t('Tap it')]];
+    const pads: [string, string][] = fine ? [[t('Gamepad'), t('A drive, B brake, bumpers drift, X sweet')]] : [];
+    this.layer('settings', close, h('div', { class: 'sheet' }, h('header', {}, h('h2', {}, t('Settings')), h('button', { class: 'go small', type: 'button', 'data-first': true, onclick: this.click(close) }, t('Done'))),
+      h('div', { class: 'cols' }, h('div', {}, wheel, wheel && aid, range(t('Sounds'), 'sounds'), range(t('Music'), 'music'), wheel ? null : aid, flip(t('Calm camera'), t('No shaking, tilting or rushing'), () => saved.calm, (v) => { saved.calm = v; }), fine ? null : flip(t('Buzz'), t('A short shake for sparks and bumps'), () => saved.buzz, (v) => { saved.buzz = v; }), picture),
+        h('div', {}, h('dl', { class: 'keys' }, ...[...keys, ...pads].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])), h('ul', { class: 'sweets' }, ...(Object.keys(ITEMS) as ItemId[]).filter((i) => i !== 'sugar3').map((i) => h('li', {}, img(`item-${i}`), h('span', {}, h('b', {}, t(ITEMS[i].name)), t(ITEMS[i].does)))))))));
   }
 }
 const wait = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
